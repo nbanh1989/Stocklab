@@ -311,7 +311,10 @@
   function robotClose(acc, day, data, index, tuned, app) {
     const S = acc.settings; const risk0 = { ...Agents.DEFAULT_RISK, ...((window.App && App.state && App.state.risk) || {}) };
     const idx = upTo(index, day); const nd = nextDay(day); const dec = {}; const C = Setups.cfg(app || window.App); const gates = {};
-    const gateFor = (sym) => { if (gates[sym] !== undefined) return gates[sym]; const r = dec[sym]; try { gates[sym] = r && r.d ? Setups.gate(r.d, Setups.scan(r.b, idx), idx, app || window.App, sym) : null; } catch (e) { gates[sym] = null; } return gates[sym]; };
+    // cơ bản doanh nghiệp: chỉ dùng số liệu hiện tại cho các phiên gần đây (≤ 10 phiên) — không áp ngược về quá khứ
+    const recent = !TD.lastClosed() || TD.between(day, TD.lastClosed()) <= 10; const fas = {};
+    const faFor = (sym) => { if (!recent || !window.FA) return false; if (fas[sym] !== undefined) return fas[sym]; const x = data[sym]; const r = dec[sym]; return (fas[sym] = x && x.fa && r ? FA.evaluate(x.fa, { bars: r.b, index: idx }) : null); };
+    const gateFor = (sym) => { if (gates[sym] !== undefined) return gates[sym]; const r = dec[sym]; try { gates[sym] = r && r.d ? Setups.gate(r.d, Setups.scan(r.b, idx), idx, app || window.App, sym, faFor(sym)) : null; } catch (e) { gates[sym] = null; } return gates[sym]; };
     const decideFor = (sym, hz) => {
       if (dec[sym] !== undefined) return dec[sym];
       const x = data[sym]; if (!x || !x.bars) return (dec[sym] = null);
@@ -366,7 +369,7 @@
           cands.push({ sym, score: h.score, limit: c * 1.01, stop: Math.max(h.plan.stop, c * 0.95), t1: h.plan.t1, t2: h.plan.t2, w: Math.max(10, Math.min(S.maxWeight, h.size ? h.size.rawWeight || 20 : 20)), why: `Tín hiệu mua T+ (MACD trên tín hiệu, giá trên MA20, KL ${U.num(t.rvol || 0, 2)}× TB) · NH ${h.score100}/100` });
         } else {
           const h = r.d.horizons[hz]; if (!h) continue;
-          const ck = Screener.check(hz, r.b, r.d, h, C.on ? gateFor(sym) : null); if (!ck.pass) continue;
+          const ck = Screener.check(hz, r.b, r.d, h, C.on ? gateFor(sym) : null, faFor(sym)); if (!ck.pass) continue;
           cands.push({ sym, score: h.score, limit: h.plan.buyHigh, stop: h.plan.stop, t1: h.plan.t1, t2: h.plan.t2, w: Math.min(S.maxWeight, h.size ? h.size.weight : 0), why: `Đạt quy tắc ${h.abbr} · ${h.action} ${h.score100}/100` });
         }
       }
@@ -392,7 +395,7 @@
       const tuned = Optimizer.get();
       let syms = await Screener.universe(acc.settings.scope, app);
       syms = [...new Set([...syms.slice(0, 45), ...acc.lots.map((l) => l.sym), ...acc.pending.map((o) => o.sym)])];
-      const data = await MD.many(syms, async (s) => ({ bars: await MD.daily(s, { minFresh: 20 }), ...(await MD.ratios(s)) }), (k, n) => onProgress && onProgress('Tải giá', k, n));
+      const data = await MD.many(syms, async (s) => ({ bars: await MD.daily(s, { minFresh: 20 }), ...(await MD.ratios(s)), fa: window.FA ? await FA.get(s).catch(() => null) : null }), (k, n) => onProgress && onProgress('Tải giá & báo cáo tài chính', k, n));
       const closed = TD.lastClosed();
       if (!acc.lastDay) { // tài khoản mới: quyết định trên giá đóng cửa phiên bắt đầu, lệnh đầu tiên cho phiên sau
         const d0 = acc.firstDecisionDay && acc.firstDecisionDay <= closed ? TD.days.filter((d) => d <= acc.firstDecisionDay).pop() : closed;

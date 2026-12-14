@@ -194,6 +194,7 @@
     ['paper', 'Tài khoản ảo', 'wallet'],
     ['alerts', 'Cảnh báo', 'bell'],
     ['council', 'Hội đồng Agent', 'grid'],
+    ['fa', 'Cơ bản & chuyên gia', 'briefcase'],
     ['review', 'Rà soát & Tối ưu', 'refresh'],
     ['scan', 'Bộ lọc tín hiệu', 'filter'],
     ['overview', 'Tổng quan kỹ thuật', 'target'],
@@ -234,6 +235,7 @@
       if (this.tab === 'scan') { this.body.innerHTML = this.scanHtml(); return; }
       if (this.tab === 'council') { this.body.innerHTML = DecisionUI.council(this.app); return; }
       if (this.tab === 'review') { this.body.innerHTML = ReviewUI.html(this.app); return; }
+      if (this.tab === 'fa') { this.body.innerHTML = FAUI.detail(this.app); FAUI.ensureExtra(this.app, () => { if (this.tab === 'fa') this.body.innerHTML = FAUI.detail(this.app); }); return; }
       if (this.tab === 'picks') { this.body.innerHTML = PicksUI.html(this.app); return; }
       if (this.tab === 'paper') { this.body.innerHTML = PaperUI.html(this.app); return; }
       if (this.tab === 'alerts') { this.body.innerHTML = Notify.html(this.app); if (window.Sync && Sync.on && !Notify.cfg) Notify.loadCfg().then(() => { if (this.tab === 'alerts') this.render(); }); return; }
@@ -621,7 +623,7 @@
 
     onClick(e) {
       if (e.target.closest('[data-rv]')) { ReviewUI.onClick(this.app, e); return; }
-      if (SetupsUI.onClick(this.app, e)) return;
+      if (SetupsUI.onClick(this.app, e) || FAUI.onClick(this.app, e)) return;
       if (this.tab === 'picks' && PicksUI.onClick(this.app, e)) return;
       if (this.tab === 'paper' && PaperUI.onClick(this.app, e)) return;
       if (this.tab === 'alerts' && Notify.onClick(this.app, e)) return;

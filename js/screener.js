@@ -22,7 +22,8 @@
   const fmtBn = (v) => (v >= 1e9 ? U.num(v / 1e9, v >= 1e10 ? 0 : 1) + ' tỷ' : U.num(v / 1e6, 0) + ' tr');
 
   // Kiểm tra 1 mã ở 1 kỳ hạn. bars: nến ngày; d: kết quả Agents.decide; h: d.horizons[k]
-  function check(k, bars, d, h, g) {
+  // fa: kết quả FA.evaluate (cơ bản); false = bỏ qua (Robot chạy lùi)
+  function check(k, bars, d, h, g, fa) {
     const R = RULES[k]; const n = bars.length; const c = bars[n - 1].close;
     const closes = bars.map((b) => b.close);
     const line = R.trend === 'ema20' ? TA.ema(closes, 20) : R.trend === 'sma50' ? TA.sma(closes, 50) : TA.sma(closes, 200);
@@ -46,6 +47,10 @@
     else if (h.fit && h.fit.n >= R.minHist) add('hist', 'Hệ thống từng có lãi trên mã này', h.fit.exp > 0, `${h.fit.n} lệnh · ${U.pct(h.fit.exp, 1)}/lệnh (rà soát)`);
     else add('hist', 'Hệ thống từng có lãi trên mã này', true, 'chưa đủ lệnh để đánh giá', true);
     if (k === 'long') add('value', 'Định giá không đắt (agent Giá trị ≥ −10)', !valueAg || valueAg.score == null || valueAg.score >= -10, valueAg && valueAg.score != null ? `điểm ${Math.round(valueAg.score)}` : 'thiếu P/E', !valueAg || valueAg.score == null);
+    // lọc cơ bản theo trường phái chuyên gia (fundamentals.js): TH = CAN SLIM, DH = Buffett + giá hợp lý + F-score
+    const C0 = window.Setups ? Setups.cfg(window.App) : null;
+    const fc = window.FA && C0 ? FA.need(k, fa === undefined ? null : fa, C0) : null;
+    if (fc) add('fa', k === 'medium' ? 'Cơ bản: đạt CAN SLIM (O\'Neil)' : 'Cơ bản: chất lượng (Buffett) + giá hợp lý (Graham/Lynch/Greenblatt) + F-score', fc.ok, fc.t.replace(/^Cơ bản (TH|DH)[^:]*: /, ''), fc.na);
     // cổng xác suất cao (setups.js): đồng thuận cao + mẫu hình đã kiểm định có lợi thế + xác suất thắng đạt ngưỡng
     if (g && g.cfg && g.cfg.on && g.horizons[k]) {
       const x = g.horizons[k]; const why = x.checks.filter((c) => !c.ok && !c.na).map((c) => c.t)[0];
@@ -56,11 +61,12 @@
   }
 
   // Tóm tắt 1 mã cho bảng (gọn để lưu)
-  function row(sym, bars, d, g) {
+  function row(sym, bars, d, g, fa) {
     const n = bars.length; const b = bars[n - 1]; const pv = bars[n - 2] || b;
-    const out = { sym, price: b.close, pct: (b.close / pv.close - 1) * 100, day: MD.iso(b.time), hz: {} };
+    const out = { sym, price: b.close, pct: (b.close / pv.close - 1) * 100, day: MD.iso(b.time), hz: {},
+      fa: fa ? { grade: fa.grade, score: fa.score, th: fa.th.pass, dh: fa.dh.pass, cs: `${fa.styles.canslim.ok}/${fa.styles.canslim.n}`, bf: `${fa.styles.buffett.ok}/${fa.styles.buffett.n}` } : null };
     for (const [k, h] of Object.entries(d.horizons)) {
-      const ck = check(k, bars, d, h, g);
+      const ck = check(k, bars, d, h, g, fa || null);
       const gx = g && g.horizons[k];
       out.hz[k] = {
         hc: gx ? { pass: gx.pass, p: gx.p, lo: gx.lo, n: gx.n, setup: gx.best ? gx.best.s.abbr : null, label: gx.label } : null,
@@ -102,7 +108,7 @@
     const syms = (await universe(scope, app)).slice(0, 120);
     const index = await MD.daily('VNINDEX', { years: 5, minFresh: 60 }); TD.set(index);
     const tuned = Optimizer.get();
-    const data = await MD.many(syms, async (s) => ({ bars: await MD.daily(s, { years: 5, minFresh: 60 }), ...(await MD.ratios(s)) }), (k, n, s) => onProgress && onProgress(`Tải dữ liệu ${s}`, k, n * 2));
+    const data = await MD.many(syms, async (s) => ({ bars: await MD.daily(s, { years: 5, minFresh: 60 }), ...(await MD.ratios(s)), fa: window.FA ? await FA.get(s).catch(() => null) : null }), (k, n, s) => onProgress && onProgress(`Tải giá & báo cáo tài chính ${s}`, k, n * 2));
     const rows = []; let k = 0;
     for (const s of syms) {
       k++; const x = data[s];
@@ -110,8 +116,9 @@
       if (!x || !x.bars || x.bars.length < 120) continue;
       try {
         const d = Agents.decide(x.bars, { index, pe: x.pe, pb: x.pb, risk, tuned, symbol: s });
-        let g = null; try { if (d) g = Setups.gate(d, Setups.scan(x.bars, index), index, app, s); } catch (e) { /* */ }
-        if (d) rows.push(row(s, x.bars, d, g));
+        const fe = x.fa && window.FA ? FA.evaluate(x.fa, { bars: x.bars, index }) : null; if (fe && window.FA) FA.ev[s] = fe;
+        let g = null; try { if (d) g = Setups.gate(d, Setups.scan(x.bars, index), index, app, s, fe); } catch (e) { /* */ }
+        if (d) rows.push(row(s, x.bars, d, g, fe));
       } catch (e) { console.warn('screener', s, e); }
     }
     const lastBar = index.length ? MD.iso(index[index.length - 1].time) : U.todayISO();
@@ -156,6 +163,8 @@
       <li>Lời/lỗ đến mục tiêu 1 ≥ ${R.minRR}</li><li>Cắt lỗ không quá ${R.maxStopPct}% dưới giá vào</li>
       <li>Kiểm định quá khứ: hệ thống có lãi trên chính mã này (≥ ${R.minHist} lệnh; chưa đủ lệnh thì bỏ qua)</li>
       ${k === 'long' ? '<li>Định giá không đắt (agent Giá trị ≥ −10)</li>' : ''}
+      ${Setups.cfg(app).fa !== false && k === 'medium' ? "<li><b>Cơ bản – CAN SLIM (O'Neil):</b> LN ròng quý gần nhất tăng ≥ 25% và LN tăng bình quân ≥ 25%/năm trong 3 năm (bắt buộc), cùng ≥ 70% các tiêu chí: tăng tốc, doanh thu, ROE ≥ 17%, gần đỉnh 52 tuần, cầu > cung, mạnh hơn VN-Index, có dòng tiền tổ chức/nước ngoài, thị trường thuận</li>" : ''}
+      ${Setups.cfg(app).fa !== false && k === 'long' ? '<li><b>Cơ bản – chất lượng + giá hợp lý:</b> đạt bộ Buffett (ROE ≥ 15% liên tục 3 năm, LN đều, ít nợ, biên LN tốt, có tiền thật, P/E ≤ trung bình 5 năm) <b>và</b> ít nhất 1 trong Graham (P/E ≤ 15, P/E×P/B ≤ 22,5…), Lynch (PEG ≤ 1…), Greenblatt (ROIC ≥ 15%, lợi suất LN ≥ 8%) <b>và</b> F-score Piotroski ≥ 6/9</li>' : ''}
       ${Setups.cfg(app).on ? `<li><b>Cổng xác suất cao:</b> ≥ ${Setups.cfg(app).minAgree}% agent đồng thuận, có mẫu hình chuyên gia vừa xuất hiện và đã kiểm định có lợi thế trên dữ liệu VN, xác suất chạm MT1 trước cắt lỗ ≥ ${Setups.winNeed(Setups.cfg(app), k)}%, không có cảnh báo phân phối, VN-Index < ${Setups.cfg(app).maxMktDist} phiên phân phối/25 (chỉnh ở Rà soát)</li>` : ''}</ol>
       <div class="muted small">Sửa ngưỡng trong <code>js/screener.js</code> (bảng RULES).</div></details>`;
     const cap = res.risk.capital;
@@ -166,13 +175,13 @@
         <div class="pk-card" data-open="${p.sym}">
           <div class="pk-c1"><b>${i + 1}. ${p.sym}</b><span class="pill up">${x.action} ${x.score100}</span><span class="${U.cls(r.pct)}">${U.price(r.price, p.sym)} ${U.pct(r.pct)}</span></div>
           <div class="pk-c2"><div>Vùng mua<b>${U.price(pl.buyLow)}–${U.price(pl.buyHigh)}</b></div><div>Cắt lỗ<b class="down">${U.price(pl.stop)}</b></div><div>MT1<b class="up">${U.price(pl.t1)}</b></div></div>
-          <div class="pk-c3"><span>Tỷ trọng <b>${U.num(p.w, 1)}%</b> · ${p.shares ? U.num(p.shares, 0) + ' cp' : 'lô lẻ ' + U.num(p.odd, 0) + ' cp'}</span><span class="muted">R:R ${U.num(pl.rr, 1)}${x.hc && x.hc.p != null ? ` · XS thắng <b class="up">${U.num(x.hc.p, 0)}%</b> (${U.esc(x.hc.setup || '')})` : ''}</span>
+          <div class="pk-c3"><span>Tỷ trọng <b>${U.num(p.w, 1)}%</b> · ${p.shares ? U.num(p.shares, 0) + ' cp' : 'lô lẻ ' + U.num(p.odd, 0) + ' cp'}</span><span class="muted">R:R ${U.num(pl.rr, 1)}${x.hc && x.hc.p != null ? ` · XS thắng <b class="up">${U.num(x.hc.p, 0)}%</b> (${U.esc(x.hc.setup || '')})` : ''}${r.fa ? ` · cơ bản <b>${r.fa.grade}</b>` : ''}</span>
           <button class="btn xs primary" data-pk-buy="${p.sym}|${k}">Mua ảo</button></div></div>`; }).join('')
-      : `<div class="scroll"><table class="tbl pk"><thead><tr><th>#</th><th>Mã</th><th>Điểm</th><th>Giá</th><th>Vùng mua</th><th>Cắt lỗ</th><th>MT1</th><th>MT2</th><th>R:R</th><th title="Xác suất chạm MT1 trước cắt lỗ của mẫu hình tốt nhất đang có (đo trên dữ liệu VN)">XS thắng</th><th>Tỷ trọng</th><th>Số CP*</th><th title="Kiểm định quá khứ của hệ thống trên mã: tỷ lệ thắng · kỳ vọng mỗi lệnh">Lịch sử</th><th></th></tr></thead><tbody>
+      : `<div class="scroll"><table class="tbl pk"><thead><tr><th>#</th><th>Mã</th><th>Điểm</th><th>Giá</th><th>Vùng mua</th><th>Cắt lỗ</th><th>MT1</th><th>MT2</th><th>R:R</th><th title="Xác suất chạm MT1 trước cắt lỗ của mẫu hình tốt nhất đang có (đo trên dữ liệu VN)">XS thắng</th><th title="Điểm cơ bản theo bộ lọc chuyên gia (A tốt nhất); TH: số tiêu chí CAN SLIM đạt; DH: số tiêu chí Buffett đạt">Cơ bản</th><th>Tỷ trọng</th><th>Số CP*</th><th title="Kiểm định quá khứ của hệ thống trên mã: tỷ lệ thắng · kỳ vọng mỗi lệnh">Lịch sử</th><th></th></tr></thead><tbody>
         ${H.picks.map((p, i) => { const r = byS[p.sym], x = r.hz[k], pl = x.plan; return `<tr data-open="${p.sym}">
           <td>${i + 1}</td><td><b>${p.sym}</b></td><td><span class="pill up">${x.action === 'MUA MẠNH' ? 'M+' : 'M'} ${x.score100}</span></td>
           <td class="${U.cls(r.pct)}">${U.price(r.price, p.sym)}<small> ${U.pct(r.pct)}</small></td><td>${U.price(pl.buyLow)}–${U.price(pl.buyHigh)}</td>
-          <td class="down">${U.price(pl.stop)}<small> ${U.pct(pl.stopPct, 1)}</small></td><td class="up">${U.price(pl.t1)}</td><td class="up">${U.price(pl.t2)}</td><td>${U.num(pl.rr, 1)}</td><td>${x.hc && x.hc.p != null ? `<b class="up">${U.num(x.hc.p, 0)}%</b><small> ${U.esc(x.hc.setup || '')}</small>` : '—'}</td>
+          <td class="down">${U.price(pl.stop)}<small> ${U.pct(pl.stopPct, 1)}</small></td><td class="up">${U.price(pl.t1)}</td><td class="up">${U.price(pl.t2)}</td><td>${U.num(pl.rr, 1)}</td><td>${x.hc && x.hc.p != null ? `<b class="up">${U.num(x.hc.p, 0)}%</b><small> ${U.esc(x.hc.setup || '')}</small>` : '—'}</td><td>${r.fa ? `<b>${r.fa.grade}</b><small> ${k === 'medium' ? 'CS ' + r.fa.cs : k === 'long' ? 'BF ' + r.fa.bf : r.fa.score ?? ''}</small>` : '—'}</td>
           <td><b>${U.num(p.w, 1)}%</b></td><td>${p.shares ? U.num(p.shares, 0) : `<span class="muted" title="Vốn nhỏ so với giá: mua lô lẻ hoặc tăng vốn">lẻ ${U.num(p.odd, 0)}</span>`}</td><td>${bt(x)}</td>
           <td><button class="btn xs primary" data-pk-buy="${p.sym}|${k}">Mua ảo</button></td></tr>`; }).join('')}</tbody></table></div>`)
       : `<div class="empty">Hôm nay không có mã nào đạt đủ quy tắc ${hz.label}. Giữ tiền cũng là một quyết định — không mua cho bằng được.</div>`;

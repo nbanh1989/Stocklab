@@ -227,6 +227,7 @@
       const st = this.state; const sym = st.symbol, res = st.res; const my = ++this.token;
       U.$('#loading').classList.remove('hidden');
       this.decision = null; this.decisionBusy = true; this.extra = null; DecisionUI.strip(this);
+      this.fa = U.isIndex(sym) ? null : FA.peek(sym); this.faEval = null; this.faProfile = null; this.faLoading = true;
       try {
         const [bars, info] = await Promise.all([DataAPI.candles(sym, res), DataAPI.stockInfo(sym).catch(() => null)]);
         if (my !== this.token) return;
@@ -251,10 +252,25 @@
         this.extra = { ...base, quote, foreign, ratios, profile, events, index, pe, pb };
         this.recomputeDecision();
         this.panels.setData(this.extra); this.sidebar.setData(this.extra);
+        this.loadFA(sym, my);
       } catch (e) {
         console.error(e);
         if (my === this.token) { U.toast('Lỗi tải dữ liệu: ' + e.message, 'err', 5000); this.decisionBusy = false; DecisionUI.strip(this); }
       } finally { if (my === this.token) U.$('#loading').classList.add('hidden'); }
+    },
+
+    // cơ bản doanh nghiệp (fundamentals.js): tải nền, xong thì chấm lại cổng khuyến nghị
+    async loadFA(sym, my) {
+      if (U.isIndex(sym)) { this.faLoading = false; return; }
+      const f = await FA.get(sym).catch(() => null);
+      if (my !== this.token) return;
+      this.fa = f; this.faLoading = false; this.recomputeDecision();
+      if (this.panels.tab === 'fa') this.panels.render();
+    },
+    evalFA() {
+      const ex = this.extra; const sym = this.state.symbol;
+      this.faEval = this.fa && ex && ex.symbol === sym ? FA.evaluate(this.fa, { bars: ex.daily, index: ex.index, foreignNet: (ex.foreign || []).reduce((a, x) => a + (x.netVal || 0), 0) || null }) : null;
+      if (this.faEval) FA.ev[sym] = this.faEval;
     },
 
     /* ======================= HỘI ĐỒNG AGENT ======================= */
@@ -262,12 +278,13 @@
       const ex = this.extra; const sym = this.state.symbol;
       this.decisionBusy = false;
       if (!ex || ex.symbol !== sym || !ex.daily || ex.daily.length < 60) { this.decision = null; this.applyDecision(); return; }
+      try { this.evalFA(); } catch (e) { console.warn('FA', e); }
       if (DataAPI.demo) { this.decision = null; this.decisionLocked = true; this.applyDecision(); return; } // không khuyến nghị trên giá giả
       this.decisionLocked = false;
       try {
         const t0 = performance.now();
         this.decision = Agents.decide(ex.daily, { index: ex.index, pe: ex.pe, pb: ex.pb, foreign: ex.foreign, risk: this.state.risk, isIndex: U.isIndex(sym), tplus: (this.state.signals || {}).tplus, tuned: Optimizer.get(), symbol: sym });
-        if (this.decision && !U.isIndex(sym)) try { this.decision.gate = Setups.gate(this.decision, Setups.scan(ex.daily, ex.index), ex.index, this, sym); } catch (e) { console.warn('gate', e); }
+        if (this.decision && !U.isIndex(sym)) try { this.decision.gate = Setups.gate(this.decision, Setups.scan(ex.daily, ex.index), ex.index, this, sym, this.faEval); } catch (e) { console.warn('gate', e); }
         this.decisionMs = performance.now() - t0;
         // phiên chưa đóng cửa: nến ngày cuối đang chạy -> tín hiệu chỉ là tạm tính
         const lastT = ex.daily[ex.daily.length - 1].time;
@@ -316,7 +333,9 @@
             const [pe, pb] = U.isIndex(s) ? [[], []] : await Promise.all([DataAPI.ratioHistory(s, 'PRICE_TO_EARNINGS').catch(() => []), DataAPI.ratioHistory(s, 'PRICE_TO_BOOK').catch(() => [])]);
             const d = Agents.decide(bars, { index: idx, pe, pb, light: true, risk: this.state.risk, isIndex: U.isIndex(s), tuned: Optimizer.get(), symbol: s });
             this.wlDec[s] = d;
-            try { if (d && !U.isIndex(s)) { d.gate = Setups.gate(d, Setups.scan(bars, idx), idx, this, s); Notify.setupAlerts(this, s, d); } } catch (e) { /* */ }
+            const fe = U.isIndex(s) || DataAPI.demo ? null : await FA.get(s).then((f) => (f ? FA.evaluate(f, { bars, index: idx }) : null)).catch(() => null);
+            if (fe) FA.ev[s] = fe;
+            try { if (d && !U.isIndex(s)) { d.gate = Setups.gate(d, Setups.scan(bars, idx), idx, this, s, fe); Notify.setupAlerts(this, s, d); } } catch (e) { /* */ }
             try { Journal.evaluate(s, bars, this.state.risk); if (d && !DataAPI.demo) Journal.log(s, { ...d, tentative: U.isTradingTime() && U.date(bars[bars.length - 1].time) === U.date(Date.now() / 1000 + 7 * 3600) }); } catch (e) { /* */ }
             if (s !== this.state.symbol) DecisionUI.Alerts.check(this, s, d, false);
           } catch (e) { /* bỏ qua mã lỗi */ }

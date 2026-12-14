@@ -209,6 +209,57 @@
       .map((x) => ({ time: isoToTs(x.reportDate), value: x.value })).sort((a, b) => a.time - b.time);
   };
 
+  /* ---------- Chỉ số cơ bản cho bộ lọc chuyên gia (fundamentals.js) ----------
+   * API giới hạn độ dài tham số (~80 ký tự) nên:
+   *  - chỉ số hiện tại: gọi ratios/latest theo từng nhóm nhỏ mã chỉ số;
+   *  - báo cáo quý: gọi ratios theo danh sách ngày cuối quý (mỗi ngày trả về toàn bộ ~240 chỉ số), chỉ giữ các chỉ số cần.
+   * Giá trị dạng tỉ lệ (0,25 = 25%); tiền tính bằng đồng. */
+  const FA_LATEST = ['PRICE_TO_EARNINGS', 'PRICE_TO_BOOK', 'MARKETCAP', 'DIVIDEND_YIELD', 'EPS_TR', 'BVPS_CR', 'PRICE_TO_SALES', 'FOREIGN_OWNERSHIP', 'FREEFLOAT', 'BETA',
+    'PRICE_TO_EARNINGS_AVG_CR_5Y', 'PRICE_TO_BOOK_AVG_CR_5Y', 'STATE_OWNERSHIP', 'DAILY_JDK_RS_CR', 'NET_PROFIT_QR', 'ROAE_TR_AVG5Q', 'OUTSTANDING_SHARES'];
+  const FA_KEEP = ['NET_PROFIT_QR', 'NET_PROFIT_TR', 'NET_SALES_QR', 'NET_SALES_TR', 'NET_PROFIT_QR_GRYOY', 'NET_SALES_QR_GRYOY', 'NET_PROFIT_TR_GRYOY', 'NET_SALES_TR_GRYOY',
+    'NET_PROFIT_TR_GR3YR', 'NET_SALES_TR_GR3YR', 'EPS_TR_GRYOY', 'EPS_QR_GRYOY', 'EPS_TR', 'BVPS_AQ', 'ROAE_TR_AVG5Q', 'ROAA_TR_AVG5Q', 'ROIC_TR_AVG5Q', 'GROSS_MARGIN_TR', 'GROSS_MARGIN_QR',
+    'NET_MARGIN_TR', 'OPERATING_EBIT_MARGIN_TR', 'DEBT_TO_EQUITY_AQ', 'CURRENT_RATIO_AQ', 'QUICK_RATIO_AQ', 'INTEREST_COVERAGE_TR', 'NET_CASH_TO_EQUITY_AQ', 'EQUITY_TO_ASSET_AQ', 'DEBT_EBITDA',
+    'CFO_TO_SALES_TR', 'POSITIVE_CFO_NUM_CR_2YR', 'TOTAL_ASSETS_AQ', 'OWNERS_EQUITY_AQ', 'SHARES_ISSUE_PCT', 'DIVIDEND_PAYMENT_NUM_CR_3Y', 'DIVIDEND_PAYOUT_TR',
+    'BAD_LOANS_RATIO_AQ', 'PROVISION_BAD_LOANS_AQ', 'NET_INTEREST_MARGIN_TR_AVG5Q', 'LOANS_TO_DEPOSIT_AQ', 'CUSTOMER_LOANS_AQ_GRYOY', 'OPERATING_INCOME_QR_GRYOY', 'OPERATING_INCOME_TR_GR3YR'];
+  const FA_KEEP_SET = new Set(FA_KEEP);
+  const codeChunks = (codes, max = 66) => { const out = []; let cur = []; for (const c of codes) { if (cur.length && cur.join(',').length + 1 + c.length > max) { out.push(cur); cur = []; } cur.push(c); } if (cur.length) out.push(cur); return out; };
+  // ngày cuối quý lùi k quý
+  const qShift = (iso, k) => { let y = +iso.slice(0, 4), q = Math.ceil(+iso.slice(5, 7) / 3) - k; while (q <= 0) { q += 4; y--; } const m = q * 3; return `${y}-${String(m).padStart(2, '0')}-${m === 3 || m === 12 ? '31' : '30'}`; };
+  D.qShift = qShift;
+  // vị trí trong mảng Q: 0 = quý gần nhất, 1..3 = 1–3 quý trước, 4 = cùng kỳ năm trước, 5 = 2 năm trước
+  D.FA_LAGS = [0, 1, 2, 3, 4, 8];
+  D.fundamentals = async (symbol) => {
+    if (U.isIndex(symbol)) return null;
+    return live(async () => {
+      const L = {}, Ld = {};
+      const parts = await Promise.all(codeChunks(FA_LATEST).map((ch) => getJSON(`${F()}/ratios/latest?filter=ratioCode:${ch.join(',')}&where=code:${symbol}&order=reportDate&fields=ratioCode,value,reportDate`, 3600).catch(() => ({ data: [] }))));
+      parts.forEach((j) => (j.data || []).forEach((x) => { if (x.value != null && isFinite(x.value)) { L[x.ratioCode] = x.value; Ld[x.ratioCode] = x.reportDate; } }));
+      let d0 = Ld.NET_PROFIT_QR || Ld.ROAE_TR_AVG5Q;
+      if (!d0) { // chưa có báo cáo quý: lùi về quý gần nhất đã qua 45 ngày
+        const t = new Date(Date.now() - 45 * 86400e3); d0 = qShift(`${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-01`, 1);
+      }
+      d0 = qShift(String(d0).slice(0, 10), 0);
+      const dates = D.FA_LAGS.map((k) => qShift(d0, k));
+      const Q = dates.map(() => ({}));
+      const groups = [dates.slice(0, 4), dates.slice(4)];
+      const js = await Promise.all(groups.map((g) => getJSON(`${F()}/ratios?q=code:${symbol}~reportDate:${g.join(',')}&size=2000&fields=ratioCode,reportDate,value`, 6 * 3600).catch(() => ({ data: [] }))));
+      js.forEach((j) => (j.data || []).forEach((x) => { if (!FA_KEEP_SET.has(x.ratioCode) || x.value == null || !isFinite(x.value)) return; const i = dates.indexOf(String(x.reportDate).slice(0, 10)); if (i >= 0) Q[i][x.ratioCode] = x.value; }));
+      if (!Object.keys(L).length && !Object.keys(Q[0]).length) return null;
+      return { sym: symbol, at: Date.now(), d0, dates, L, Q };
+    }, () => Demo.fundamentals(symbol));
+  };
+  // Lợi nhuận ròng & doanh thu 12 quý gần nhất (cho biểu đồ cột)
+  D.faHistory = async (symbol, d0) => {
+    if (U.isIndex(symbol)) return [];
+    return live(async () => {
+      const from = qShift(d0 || '2026-09-30', 11);
+      const j = await getJSON(`${F()}/ratios?q=code:${symbol}~ratioCode:NET_PROFIT_QR,NET_SALES_QR~reportDate:gte:${from}&size=200&fields=ratioCode,reportDate,value`, 6 * 3600);
+      const m = {};
+      (j.data || []).forEach((x) => { const d = String(x.reportDate).slice(0, 10); (m[d] = m[d] || { date: d })[x.ratioCode === 'NET_PROFIT_QR' ? 'np' : 'rev'] = x.value; });
+      return Object.values(m).sort((a, b) => (a.date < b.date ? -1 : 1));
+    }, () => Demo.faHistory(symbol, d0));
+  };
+
   /* ---------- Thông tin doanh nghiệp, sự kiện ---------- */
   D.stockInfo = async (symbol) => {
     if (U.isIndex(symbol)) return { code: symbol, floor: 'INDEX', shortName: symbol, companyName: 'Chỉ số ' + symbol };
@@ -358,6 +409,33 @@
       const d = Demo.daily(symbol); const r = Demo.ratios(symbol).data.find((x) => x.ratioCode === code);
       const last = d.c[d.c.length - 1];
       return { data: d.t.slice(-1500).map((t, k, arr) => ({ reportDate: new Date(t * 1000).toISOString().slice(0, 10), value: (r ? r.value : 10) * d.c[d.c.length - arr.length + k] / last })) };
+    },
+    // chỉ số cơ bản mẫu (giả lập, chỉ để thử giao diện)
+    fundamentals(symbol) {
+      const rnd = Demo.rng(Demo.seed(symbol + 'fa')); const q = Demo.quote(symbol).data[0]; const price = q.close * 1000;
+      const bank = /^(VCB|BID|CTG|TCB|MBB|ACB|VPB|HDB|STB|SHB|SSB|TPB|VIB|LPB|MSB|OCB|EIB)$/.test(symbol);
+      const pe = 6 + rnd() * 18, pb = 0.8 + rnd() * 3, g3 = -0.1 + rnd() * 0.5, roe = 0.06 + rnd() * 0.22;
+      const d0 = '2026-09-30'; const dates = D.FA_LAGS.map((k) => qShift(d0, k));
+      const np0 = 300e9 + rnd() * 3e12;
+      const Q = dates.map((d, i) => {
+        const f = Math.pow(1 + g3, -i / 4) * (0.9 + rnd() * 0.2); const npq = np0 * f;
+        const o = { NET_PROFIT_QR: npq, NET_PROFIT_TR: npq * 4, NET_SALES_QR: npq * (bank ? 2.5 : 8), NET_SALES_TR: npq * (bank ? 10 : 32),
+          NET_PROFIT_QR_GRYOY: g3 + (rnd() - 0.5) * 0.3, NET_SALES_QR_GRYOY: g3 * 0.7 + (rnd() - 0.5) * 0.2, NET_PROFIT_TR_GRYOY: g3 + (rnd() - 0.5) * 0.1, NET_PROFIT_TR_GR3YR: g3, NET_SALES_TR_GR3YR: g3 * 0.8,
+          ROAE_TR_AVG5Q: roe + (rnd() - 0.5) * 0.03, ROAA_TR_AVG5Q: (bank ? 0.1 : 0.45) * roe + (rnd() - 0.5) * 0.01, EPS_TR: price / pe, SHARES_ISSUE_PCT: rnd() < 0.6 ? 0 : 0.1,
+          DIVIDEND_PAYMENT_NUM_CR_3Y: Math.floor(rnd() * 5), TOTAL_ASSETS_AQ: npq * 4 / ((bank ? 0.1 : 0.45) * roe), NET_MARGIN_TR: bank ? 0.3 : 0.04 + rnd() * 0.18 };
+        if (bank) Object.assign(o, { BAD_LOANS_RATIO_AQ: 0.007 + rnd() * 0.03, PROVISION_BAD_LOANS_AQ: 0.5 + rnd() * 2, NET_INTEREST_MARGIN_TR_AVG5Q: 0.025 + rnd() * 0.02, LOANS_TO_DEPOSIT_AQ: 0.75 + rnd() * 0.2, CUSTOMER_LOANS_AQ_GRYOY: 0.08 + rnd() * 0.12 });
+        else Object.assign(o, { ROIC_TR_AVG5Q: roe * 0.8, GROSS_MARGIN_TR: 0.12 + rnd() * 0.35, DEBT_TO_EQUITY_AQ: rnd() * 1.3, CURRENT_RATIO_AQ: 0.9 + rnd() * 2, NET_CASH_TO_EQUITY_AQ: (rnd() - 0.6) * 0.5,
+          CFO_TO_SALES_TR: (rnd() - 0.2) * 0.25, POSITIVE_CFO_NUM_CR_2YR: rnd() < 0.7 ? 2 : 1, INTEREST_COVERAGE_TR: 1 + rnd() * 20 });
+        return o;
+      });
+      const L = { PRICE_TO_EARNINGS: pe, PRICE_TO_BOOK: pb, MARKETCAP: price * 6e8, DIVIDEND_YIELD: rnd() * 0.07, EPS_TR: price / pe, BVPS_CR: price / pb, PRICE_TO_SALES: pe / 8,
+        FOREIGN_OWNERSHIP: rnd() * 0.45, FREEFLOAT: 0.3 + rnd() * 0.6, BETA: 0.6 + rnd() * 0.9, PRICE_TO_EARNINGS_AVG_CR_5Y: pe * (0.8 + rnd() * 0.5), PRICE_TO_BOOK_AVG_CR_5Y: pb * (0.8 + rnd() * 0.5),
+        STATE_OWNERSHIP: rnd() < 0.3 ? 0.5 + rnd() * 0.3 : 0, DAILY_JDK_RS_CR: 95 + rnd() * 10, NET_PROFIT_QR: Q[0].NET_PROFIT_QR, ROAE_TR_AVG5Q: Q[0].ROAE_TR_AVG5Q, OUTSTANDING_SHARES: 6e8 };
+      return { sym: symbol, at: Date.now(), d0, dates, L, Q, demo: true };
+    },
+    faHistory(symbol, d0) {
+      const f = Demo.fundamentals(symbol); const rnd = Demo.rng(Demo.seed(symbol + 'fh'));
+      return Array.from({ length: 12 }, (_, k) => { const i = 11 - k; const np = f.Q[0].NET_PROFIT_QR * Math.pow(1 + f.Q[0].NET_PROFIT_TR_GR3YR, -i / 4) * (0.85 + rnd() * 0.3); return { date: qShift(f.d0, i), np, rev: np * 8 * (0.9 + rnd() * 0.2) }; });
     },
     stockInfo(symbol) { return { data: [{ code: symbol, floor: 'HOSE', shortName: symbol, companyName: 'Dữ liệu mẫu ' + symbol, indexCode: CFG.vn30Fallback.includes(symbol) ? 'VN30' : '' }] }; },
   };

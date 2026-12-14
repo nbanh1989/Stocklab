@@ -27,7 +27,7 @@
     long: { stopAtr: 3.5, maxStop: 18, R: 2, H: 150, label: 'DH' },
   };
   // minWin = 0: tự động = điểm hoà vốn của tỷ lệ lời/lỗ + 10 điểm % (NH mục tiêu 1,5R → 50%; TH/DH 2R → 43%)
-  const CFG_DEF = { on: true, minWin: 0, minAgree: 66, minN: 30, recent: 3, maxMktDist: 6, needSetup: true };
+  const CFG_DEF = { on: true, minWin: 0, minAgree: 66, minN: 30, recent: 3, maxMktDist: 6, needSetup: true, fa: true };
   const winNeed = (C, k) => (C.minWin > 0 ? C.minWin : Math.round(100 / (1 + HZ[k].R) + 10));
   const iso = (t) => new Date(t * 1000).toISOString().slice(0, 10);
 
@@ -234,7 +234,9 @@
   }
 
   // d: Agents.decide; sc: scan(); idx: nến VN-Index
-  function gate(d, sc, idx, app, sym) {
+  // fa: kết quả FA.evaluate (cơ bản doanh nghiệp); undefined = lấy kết quả gần nhất đã tính cho mã; false = bỏ qua
+  function gate(d, sc, idx, app, sym, fa) {
+    if (fa === undefined && window.FA) fa = FA.ev[sym] || null;
     const C = cfg(app); const st = U.store.get('setupStats', null); const md = marketDist(idx);
     const act = (sc.active || []).map((a) => ({ ...a, s: BY[a.id], ev: evidence(a.id, sc.mkt, st, C.minN) }));
     const sells = act.filter((a) => a.s.side !== 'buy');
@@ -256,6 +258,7 @@
         { t: md == null ? 'Thị trường chung không bị phân phối dồn dập' : `VN-Index ${md} phiên phân phối/25 phiên (tối đa ${C.maxMktDist - 1})`, ok: md == null || md < C.maxMktDist },
         { t: symBad ? `Mã này phản ứng kém với ${best.s.name} (${per.n} lần, thắng ${U.num(per.win, 0)}%)` : 'Mã không phản ứng kém với mẫu hình', ok: !symBad },
       ];
+      const fc = window.FA ? FA.need(k, fa, C) : null; if (fc) checks.splice(2, 0, fc);
       const pass = checks.every((c) => c.ok || c.na);
       const up = h.cls === 'up';
       let label, cls;
@@ -310,6 +313,7 @@
       <h4>${U.icon('sliders', 14)} Cổng "MUA – XÁC SUẤT CAO"</h4>
       <div class="form-grid">
         <label class="chk"><input type="checkbox" data-hc="on" ${C.on ? 'checked' : ''}> Chỉ khuyến nghị khi đạt cổng (danh mục đề xuất, Robot, cảnh báo)</label>
+        <label class="chk"><input type="checkbox" data-hc="fa" ${C.fa !== false ? 'checked' : ''}> Trung/dài hạn phải đạt lọc cơ bản (TH: CAN SLIM · DH: Buffett + Graham/Lynch/Greenblatt + F-score)</label>
         <label>Xác suất thắng tối thiểu (%, 0 = tự động: NH ${winNeed({ minWin: 0 }, 'short')}%, TH/DH ${winNeed({ minWin: 0 }, 'medium')}%)<input class="input" type="number" min="0" max="90" data-hc="minWin" value="${C.minWin}"></label>
         <label>Đồng thuận agent tối thiểu (%)<input class="input" type="number" min="50" max="100" data-hc="minAgree" value="${C.minAgree}"></label>
         <label>Số lần lịch sử tối thiểu<input class="input" type="number" min="10" max="500" data-hc="minN" value="${C.minN}"></label>

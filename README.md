@@ -189,6 +189,27 @@ Thiếu điều kiện → "MUA – CHỜ ĐỦ ĐIỀU KIỆN" / "TÍN HIỆU S
 
 Giới hạn trung thực: các quy tắc là cách hiểu phổ biến, không phải công thức chính thức của tác giả; một mẫu hình hiệu quả ở Mỹ có thể không hiệu quả ở VN — vì vậy app *đo lại trên dữ liệu VN* và tự loại cái không có lợi thế. Ngưỡng khắt khe nghĩa là có thể nhiều ngày **không có mã nào đạt** — đó là chủ ý. Xác suất là tần suất quá khứ, không bảo đảm tương lai.
 
+## 2i. Cơ bản doanh nghiệp & bộ lọc của các chuyên gia (`js/fundamentals.js`)
+
+**Xem ở đâu:** điện thoại → bấm vào mã → thẻ **Cơ bản** ngay dưới giá (P/E so với trung bình 5 năm, P/B, ROE, vốn hoá, LN quý, LN 3 năm, nợ vay hoặc nợ xấu, cổ tức, điểm A–D, kết quả từng bộ lọc) → **Chi tiết** (giới thiệu doanh nghiệp, biểu đồ lợi nhuận & doanh thu 12 quý, đầy đủ chỉ số, từng tiêu chí ✓/✗). Máy tính: tab **Cơ bản & chuyên gia**.
+
+**Số liệu:** chỉ số tài chính VNDirect — báo cáo quý gần nhất, 1–3 quý trước, cùng kỳ năm trước, 2 năm trước, và định giá phiên gần nhất. Lưu tạm trên máy 12 giờ.
+
+**7 bộ lọc** (ngưỡng ở bảng `RULES` đầu file; ★ = bắt buộc; một bộ "đạt" khi đủ ★ và ≥ 70% tiêu chí):
+| Bộ lọc | Chuyên gia (nguồn) | Tiêu chí chính | Dùng cho |
+|---|---|---|---|
+| CAN SLIM | William O'Neil — *How to Make Money in Stocks* | ★ LN quý +≥ 25%, ★ LN +≥ 25%/năm trong 3 năm; tăng tốc, doanh thu, ROE ≥ 17%, gần đỉnh 52 tuần, cầu > cung, mạnh hơn VN-Index, có tổ chức/nước ngoài, thị trường thuận | **Trung hạn** |
+| Mẫu xu hướng | Mark Minervini — *Trade Like a Stock Market Wizard* | 8 điều kiện MA50/150/200, cách đáy ≥ 30%, cách đỉnh ≤ 25%, RS | tham khảo TH |
+| Doanh nghiệp tốt, giá hợp lý | Warren Buffett (theo R. Hagstrom) | ★ ROE ≥ 15% liên tục 3 năm, ★ LN đều; nợ vay/VCSH ≤ 0,5, biên lãi ròng ≥ 10%, dòng tiền dương, P/E ≤ trung bình 5 năm (ngân hàng: nợ xấu ≤ 2%, bao phủ ≥ 100%, P/B ≤ TB 5 năm) | **Dài hạn** |
+| Nhà đầu tư phòng thủ | Benjamin Graham — *The Intelligent Investor*, ch.14 | quy mô, hệ số thanh toán ≥ 2, có lãi liên tục, trả cổ tức đều, ★ P/E ≤ 15, ★ P/E×P/B ≤ 22,5 | DH (giá hợp lý) |
+| PEG | Peter Lynch — *One Up on Wall Street* | ★ P/E ÷ (tăng trưởng + cổ tức) ≤ 1, tăng trưởng 15–50%, ít nợ | DH (giá hợp lý) |
+| Công thức kỳ diệu | Joel Greenblatt — *The Little Book That Beats the Market* | ★ ROIC ≥ 15%, ★ lợi suất LN ≥ 8% (xấp xỉ; không áp dụng cho tài chính) | DH (giá hợp lý) |
+| F-score | Joseph Piotroski (2000) | 9 dấu hiệu tài chính cải thiện (xấp xỉ từ chỉ số); ≥ 6/9 | DH |
+
+**Kết hợp với điểm mua kỹ thuật:** Trung hạn chỉ được "MUA – XÁC SUẤT CAO" khi **CAN SLIM đạt**; Dài hạn khi **Buffett đạt + ít nhất 1 trong Graham/Lynch/Greenblatt đạt + F-score ≥ 6/9** — rồi vẫn phải qua đủ các điều kiện kỹ thuật của cổng (mục 2h). Áp dụng cho bảng quyết định, danh mục đề xuất (cột *Cơ bản*), Robot (chỉ với số liệu hiện tại cho các phiên gần đây, không áp ngược về quá khứ) và cảnh báo. Tắt/bật ở Rà soát → *Cổng "MUA – XÁC SUẤT CAO"*.
+
+**Điều chỉnh cho Việt Nam:** đo tăng trưởng bằng **lợi nhuận ròng** thay EPS (cổ phiếu thưởng làm EPS chưa điều chỉnh bị méo — vd. FPT quý III/2026 LN ròng tăng ~12% nhưng EPS quý chỉ ~1%); ngân hàng dùng nợ xấu, bao phủ nợ xấu thay nợ vay/biên gộp/dòng tiền; Graham yêu cầu 10–20 năm lịch sử, ở đây chỉ có 3 năm. Tăng trưởng bình quân 3 năm của nguồn dữ liệu có thể rất cao khi năm gốc thấp (vd. HPG) — bộ Lynch coi > 50%/năm là đột biến, khó bền.
+
 ## 3. Cấu trúc thư mục
 
 ```
@@ -209,6 +230,7 @@ Stock Lab/
 │   ├── signals.js        Robot tín hiệu mua/bán ← thêm/sửa robot ở đây
 │   ├── agents.js         ⭐ HỘI ĐỒNG AGENT: 9 agent, đồng thuận 3 kỳ hạn, kế hoạch, tỷ trọng, kiểm định
 │   ├── setups.js         ⭐ 21 mẫu hình chuyên gia, kiểm định trên dữ liệu VN, cổng "MUA – XÁC SUẤT CAO"
+│   ├── fundamentals.js   ⭐ Cơ bản doanh nghiệp + 7 bộ lọc chuyên gia (CAN SLIM, Buffett, Graham, Lynch, Greenblatt, Piotroski, Minervini)
 │   ├── optimizer.js      Rà soát & tối ưu (trong mẫu / ngoài mẫu)
 │   ├── journal.js        Sổ khuyến nghị thực tế
 │   ├── screener.js       ⭐ Danh mục đề xuất mua + bảng quy tắc RULES
@@ -233,7 +255,7 @@ Stock Lab/
 └── README.md
 ```
 
-Thứ tự nạp file là quan trọng — `index.html`: `config → utils → sync → data → market → indicators → signals → agents → setups → optimizer → journal → screener → paper → notify → registry → drawings → chart → panels → sidebar → decision → review → paperui → app`; `mobile.html` giống vậy nhưng không có `panels`, `sidebar`, `app` mà kết thúc bằng `mobile`.
+Thứ tự nạp file là quan trọng — `index.html`: `config → utils → sync → data → market → indicators → signals → agents → setups → fundamentals → optimizer → journal → screener → paper → notify → registry → drawings → chart → panels → sidebar → decision → review → paperui → app`; `mobile.html` giống vậy nhưng không có `panels`, `sidebar`, `app` mà kết thúc bằng `mobile`.
 
 ## 4. Tuỳ biến thường gặp
 
@@ -251,6 +273,7 @@ Mọi thay đổi: sửa file bằng trình soạn thảo (VS Code, TextEdit ở
 | Đổi tiêu chí chấm điểm "Khuyến nghị kỹ thuật" | `js/panels.js` → hàm `A.score` |
 | Đổi trọng số / ngưỡng của Hội đồng Agent | `js/agents.js` → phần `CẤU HÌNH` (HORIZONS, ACTIONS) |
 | Sửa/thêm mẫu hình chuyên gia, đổi luật đo thắng/thua | `js/setups.js` → mảng `LIST` (mỗi mẫu một hàm `f`), `HZ`, `CFG_DEF` |
+| Đổi ngưỡng bộ lọc cơ bản (CAN SLIM, Buffett, Graham…) | `js/fundamentals.js` → bảng `RULES`; cách kết hợp TH/DH ở cuối hàm `evaluate` |
 | Thêm một agent mới | `js/agents.js` → thêm 1 mục vào mảng `AGENTS`, rồi thêm id của nó vào `weights` của kỳ hạn muốn dùng |
 | Bố cục mẫu (Lướt sóng / Trung hạn / Dài hạn) | `js/app.js` → hằng `PRESETS` |
 | Đổi điều kiện mô hình giá | `js/panels.js` → hàm `A.patterns` |
