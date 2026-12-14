@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <script>
+    // Điện thoại mở trang này -> chuyển sang giao diện điện thoại (thêm ?desktop=1 để giữ bản máy tính)
+    if (/iPhone|iPod|Android.+Mobile/i.test(navigator.userAgent) && !/desktop=1/.test(location.search)) location.replace('mobile.html');
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stock Lab — Phân tích kỹ thuật cổ phiếu Việt Nam</title>
+  <meta name="description" content="Công cụ phân tích kỹ thuật cổ phiếu Việt Nam: biểu đồ nến, chỉ báo, robot tín hiệu, sóng và mô hình giá.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f59e0b'/%3E%3Cpath d='M9 8v16M16 6v20M23 10v12' stroke='%230b1220' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <!-- Băng giá chạy -->
+  <div id="tape" class="tape" title="Bấm vào mã để mở biểu đồ"><div class="tape-track"></div></div>
+
+  <!-- Thanh tiêu đề -->
+  <header class="top">
+    <button id="menuBtn" class="icon-btn boxed gold" title="Menu">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 40 40"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs>
+          <rect width="40" height="40" rx="9" fill="#0b1220" stroke="url(#lg)" stroke-width="2"/>
+          <path d="M11 13v14M20 9v20M29 15v10" stroke="#334155" stroke-width="1.5"/>
+          <rect x="8.5" y="16" width="5" height="8" rx="1" fill="#ef4444"/><rect x="17.5" y="12" width="5" height="11" rx="1" fill="#00c060"/><rect x="26.5" y="17" width="5" height="6" rx="1" fill="#00c060"/>
+          <path d="M7 30l9-6 6 3 11-10" fill="none" stroke="url(#lg)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div>
+        <div class="brand-name"><span id="appName">Stock Lab</span><span id="appBadge" class="badge gold">VN</span></div>
+        <div class="tagline" id="tagline"></div>
+      </div>
+    </div>
+    <div class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="search" placeholder="MÃ CHỨNG KHOÁN" autocomplete="off" spellcheck="false">
+      <button id="searchGo" class="btn sm primary">Tải</button>
+      <div id="suggest" class="suggest hidden"></div>
+    </div>
+    <div class="top-actions">
+      <span id="mktStatus" class="mkt"></span>
+      <button id="bellBtn" class="icon-btn boxed bell" title="Cảnh báo">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+        <span class="badge hidden" data-alert-badge>0</span></button>
+      <button id="themeBtn" class="icon-btn boxed" title="Đổi giao diện sáng / tối"></button>
+      <button id="exportBtn" class="btn outline green" title="Xuất dữ liệu, ảnh biểu đồ hoặc sao lưu cấu hình">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span>Xuất dữ liệu</span></button>
+      <button id="importBtn" class="btn primary" title="Nhập lại file cấu hình đã sao lưu">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21V9M7 14l5-5 5 5M5 3h14"/></svg><span>Nhập cấu hình</span></button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <div id="demoBanner" class="demo-banner hidden" title="Bấm để xem hướng dẫn">
+    ⚠ Không kết nối được nguồn dữ liệu — đang hiển thị <b>DỮ LIỆU MẪU</b> (giá không có thật). Kiểm tra mạng hoặc chạy <code>python3 server.py</code>.
+  </div>
+
+  <!-- Menu trượt -->
+  <div id="drawer" class="drawer hidden">
+    <nav class="drawer-panel">
+      <div class="drawer-head"><b>MENU</b><button class="icon-btn" data-close title="Đóng menu">✕</button></div>
+      <div class="drawer-group">Phân tích</div>
+      <button data-go="tech" class="on">📈 Kỹ thuật (biểu đồ & chỉ báo)</button>
+      <button data-go="decision">⚡ Bảng quyết định (Hội đồng Agent)</button>
+      <button data-go="picks">🧺 Danh mục đề xuất mua (NH · TH · DH)</button>
+      <button data-go="paper">💼 Tài khoản ảo · Robot · So sánh</button>
+      <button data-go="alerts">🔔 Cảnh báo & thông báo đẩy</button>
+      <button data-go="council">🧠 Chi tiết Hội đồng Agent</button>
+      <button data-go="review">🔁 Rà soát & tối ưu · Sổ khuyến nghị</button>
+      <button data-go="overview">🎯 Tổng quan kỹ thuật</button>
+      <button data-go="wave">〰 Sóng & mô hình giá</button>
+      <button data-go="context">🌊 Bối cảnh dòng tiền</button>
+      <button data-go="robots">⚡ Lịch sử tín hiệu robot</button>
+      <button data-go="scan">🔎 Bộ lọc tín hiệu nhiều mã</button>
+      <div class="drawer-group">Công cụ</div>
+      <button data-go="indicators">ƒx Các chỉ báo & chiến lược</button>
+      <button data-go="risk">🛡 Vốn, rủi ro & cảnh báo</button>
+      <button data-go="watch">⭐ Danh mục theo dõi</button>
+      <button data-go="levels">▤ Mức giá (phân bổ khối lượng)</button>
+      <button data-go="events">📅 Sự kiện quyền</button>
+      <button data-go="notes">📝 Ghi chú theo mã</button>
+      <div class="drawer-group">Mở rộng sau (chưa có)</div>
+      <button disabled title="Có thể tự thêm: xem README.md">Bảng giá toàn thị trường <span class="tag">sắp có</span></button>
+      <button disabled title="Có thể tự thêm: xem README.md">Báo cáo tài chính chi tiết <span class="tag">sắp có</span></button>
+      <button disabled title="Có thể tự thêm: xem README.md">Định giá chuyên sâu <span class="tag">sắp có</span></button>
+      <div class="drawer-group">Điện thoại</div>
+      <a class="drawer-link" href="mobile.html">📱 Mở giao diện điện thoại</a>
+      <div class="drawer-group">Trợ giúp</div>
+      <button data-go="help">❓ Hướng dẫn sử dụng & tuỳ biến</button>
+    </nav>
+  </div>
+
+  <main class="layout">
+    <div class="workspace">
+      <div class="tabs-bar" id="tabsBar"></div>
+
+      <section class="tech-card" id="techCard">
+        <!-- Hàng công cụ 1 -->
+        <div class="toolbar">
+          <div class="sym-box">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="symInput" spellcheck="false" autocomplete="off" title="Gõ mã rồi Enter">
+            <button id="symGo" title="Tải mã">→</button>
+          </div>
+          <button id="compareBtn" class="tb-btn" title="So sánh với mã cổ phiếu hoặc chỉ số khác">+ So sánh</button>
+          <div class="seg" id="resSeg"></div>
+          <div class="dd">
+            <button id="typeBtn" class="tb-btn" title="Chọn loại biểu đồ"></button>
+            <div id="typeMenu" class="dd-menu hidden"></div>
+          </div>
+          <div class="dd">
+            <button id="presetBtn" class="tb-btn" title="Bố cục mẫu theo phong cách giao dịch"></button>
+            <div id="presetMenu" class="dd-menu hidden"></div>
+          </div>
+          <button id="fxBtn" class="tb-btn fx-btn" title="Mở danh mục chỉ báo kỹ thuật & chiến lược"><span class="fx">fx</span> <span class="lbl">Các chỉ báo & Chiến lược</span><span class="lbl-s">Chỉ báo</span> <span id="fxCount" class="count">0</span></button>
+          <button id="crossBtn" class="tb-btn gold-btn" title="Bật/tắt điểm giao cắt MA20 / MA50">✱ Cắt MA</button>
+          <span class="grow"></span>
+          <button id="undoBtn" class="icon-btn" title="Hoàn tác nét vẽ (Ctrl+Z)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+          <button id="redoBtn" class="icon-btn" title="Làm lại nét vẽ"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+          <button id="shotBtn" class="icon-btn" title="Chụp ảnh biểu đồ"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+          <button id="fullBtn" class="icon-btn" title="Toàn màn hình"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        </div>
+        <!-- Dải quyết định của Hội đồng Agent -->
+        <div class="decision-strip" id="decStrip"></div>
+        <!-- Hàng nút robot tín hiệu -->
+        <div class="signal-row" id="signalRow"></div>
+        <!-- Biểu đồ -->
+        <div class="chart-area">
+          <div class="draw-tools" id="drawTools"></div>
+          <div class="chart-root" id="chartRoot"></div>
+          <div class="loading hidden" id="loading"><span class="spin"></span> Đang nạp nến kỹ thuật…</div>
+        </div>
+        <!-- Thanh dưới -->
+        <div class="bottom-bar">
+          <div class="seg flat" id="rangeSeg"></div>
+          <span class="grow"></span>
+          <span class="tz">UTC+7 (Hà Nội, Băng Cốc)</span>
+          <div class="seg flat" id="scaleBtns"><button data-scale="pct" title="Thang phần trăm">%</button><button data-scale="log" title="Thang logarit">log</button><button data-scale="auto" title="Tự động co giãn thang giá">tự động</button></div>
+        </div>
+        <div class="disclaimer">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3L2 20h20z"/><path d="M12 10v4M12 17h.01"/></svg>
+          <span><b>Điều khoản miễn trừ:</b> Biểu đồ, mẫu hình, chỉ báo và tín hiệu robot là phân tích kỹ thuật tự động, không phải khuyến nghị mua/bán. Nhà đầu tư chỉ nên coi đây là nguồn tham khảo và tự cân nhắc kỹ trước khi ra quyết định.</span>
+        </div>
+      </section>
+
+      <!-- Phân tích mã -->
+      <section class="analysis" id="analysis"></section>
+    </div>
+
+    <!-- Thanh bên phải -->
+    <aside class="sidebar" id="sidebar"></aside>
+  </main>
+
+  <footer class="foot">
+    <span><b id="footName">Stock Lab</b> · Dữ liệu: API công khai của VNDirect (có thể trễ) · Biểu đồ: <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a></span>
+    <span class="muted">Mã nguồn nằm trong thư mục ứng dụng — xem README.md để tuỳ biến.</span>
+  </footer>
+
+  <!-- Thư viện biểu đồ (đã tải sẵn, chạy được khi không có CDN) -->
+  <script src="vendor/lightweight-charts.standalone.production.js"></script>
+  <!-- Mã nguồn ứng dụng (thứ tự quan trọng) -->
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/market.js"></script>
+  <script src="js/indicators.js"></script>
+  <script src="js/signals.js"></script>
+  <script src="js/agents.js"></script>
+  <script src="js/optimizer.js"></script>
+  <script src="js/journal.js"></script>
+  <script src="js/screener.js"></script>
+  <script src="js/paper.js"></script>
+  <script src="js/notify.js"></script>
+  <script src="js/registry.js"></script>
+  <script src="js/drawings.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/panels.js"></script>
+  <script src="js/sidebar.js"></script>
+  <script src="js/decision.js"></script>
+  <script src="js/review.js"></script>
+  <script src="js/paperui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

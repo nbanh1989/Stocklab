@@ -1,0 +1,14 @@
+# Cấu hình khi đăng Stock Lab lên Netlify (trang tĩnh + 1 hàm trung chuyển dữ liệu)
+[build]
+  publish = "."
+  command = ""
+[functions]
+  directory = "netlify/functions"
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "no-cache"

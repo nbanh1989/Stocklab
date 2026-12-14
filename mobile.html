@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Stock Lab — điện thoại</title>
+  <meta name="description" content="Stock Lab trên điện thoại: giá, Hội đồng Agent khuyến nghị mua/bán, biểu đồ, danh mục, rà soát khuyến nghị.">
+  <meta name="theme-color" content="#020617">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Stock Lab">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/mobile.css">
+</head>
+<body class="m">
+  <!-- Thanh trên: tên, ô tìm mã, đèn trạng thái thời gian thực -->
+  <header class="m-top">
+    <div class="m-brand"><img src="icons/icon.svg" alt="" width="26" height="26"><b id="mName">Stock Lab</b></div>
+    <div class="m-search">
+      <input id="mSearch" type="search" placeholder="Tìm mã CK…" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+      <div id="mSuggest" class="suggest hidden"></div>
+    </div>
+    <button class="icon-btn bell" id="mBell" aria-label="Cảnh báo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="hidden" data-alert-badge>0</span></button>
+    <div class="m-live" id="mLive"><i></i><span><b>…</b>--:--:--</span></div>
+  </header>
+  <div id="mDemo" class="m-demo hidden">Đang dùng <b>DỮ LIỆU MẪU</b> — chưa kết nối được nguồn giá nên khuyến nghị bị khoá. Kiểm tra mạng rồi kéo xuống / mở lại ứng dụng.</div>
+  <div id="mInstall" class="m-install hidden">
+    <b>Cài Stock Lab như một app:</b> bấm nút <span class="ios-share" aria-label="Chia sẻ">⬆︎</span> <b>Chia sẻ</b> ở thanh dưới của Safari → <b>Thêm vào MH chính</b> → <b>Thêm</b>. Sau đó mở bằng biểu tượng trên màn hình chính.
+    <button class="icon-btn xs" data-m="install-x" aria-label="Ẩn hướng dẫn">✕</button>
+  </div>
+  <!-- Mã mở gần đây -->
+  <div id="mTabs" class="m-tabs"></div>
+
+  <main id="mMain" class="m-views">
+    <section class="m-view" data-view="decide" id="vDecide"></section>
+    <section class="m-view hidden" data-view="chart" id="vChart">
+      <div id="mChartHead" class="m-chart-head"></div>
+      <div id="mChartCtl" class="m-ctl"></div>
+      <div class="chart-area m-chart-area">
+        <div class="chart-root" id="chartRoot"></div>
+        <div class="loading hidden" id="loading"><span class="spin"></span> Đang nạp nến…</div>
+      </div>
+      <div id="mChartCtl2"></div>
+    </section>
+    <section class="m-view hidden" data-view="market" id="vMarket">
+      <div class="seg m-sub" data-sub="market"></div>
+      <div id="vPicks" data-subview="picks"></div>
+      <div id="vWatch" data-subview="watch"></div>
+    </section>
+    <section class="m-view hidden" data-view="account" id="vAccount"></section>
+    <section class="m-view hidden" data-view="more" id="vMore">
+      <div class="seg m-sub" data-sub="more"></div>
+      <div id="vAlerts" data-subview="alerts"></div>
+      <div id="vReview" data-subview="review"></div>
+      <div id="vSettings" data-subview="settings"></div>
+    </section>
+  </main>
+
+  <!-- Thanh điều hướng dưới -->
+  <nav class="m-nav" id="mNav"></nav>
+
+  <script src="vendor/lightweight-charts.standalone.production.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/market.js"></script>
+  <script src="js/indicators.js"></script>
+  <script src="js/signals.js"></script>
+  <script src="js/agents.js"></script>
+  <script src="js/optimizer.js"></script>
+  <script src="js/journal.js"></script>
+  <script src="js/screener.js"></script>
+  <script src="js/paper.js"></script>
+  <script src="js/notify.js"></script>
+  <script src="js/registry.js"></script>
+  <script src="js/drawings.js"></script>
+  <script src="js/chart.js"></script>
+  <script src="js/decision.js"></script>
+  <script src="js/review.js"></script>
+  <script src="js/paperui.js"></script>
+  <script src="js/mobile.js"></script>
+</body>
+</html>

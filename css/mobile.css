@@ -1,0 +1,164 @@
+/* =====================================================================
+ * GIAO DIỆN ĐIỆN THOẠI (mobile.html) — dùng chung biến màu với style.css
+ * ===================================================================== */
+body.m { padding-bottom: calc(66px + env(safe-area-inset-bottom)); -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
+body.m .input, body.m select.input { font-size: 16px; }            /* iPhone không tự phóng to khi gõ */
+body.m .input.sm { height: 34px; font-size: 15px; }
+body.m .btn { height: 36px; font-size: 12px; }
+body.m .btn.sm { height: 32px; }
+body.m .btn.xs { height: 28px; }
+.accent { color: var(--accent2); }
+
+/* ---------- Thanh trên ---------- */
+.m-top { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 8px; padding: calc(6px + env(safe-area-inset-top)) 10px 6px; background: var(--top); border-bottom: 1px solid var(--line); }
+.m-brand { display: flex; align-items: center; gap: 6px; font: 800 14px var(--mono); color: var(--gold); flex: none; }
+.m-brand img { border-radius: 7px; display: block; }
+.m-search { position: relative; flex: 1; }
+.m-search input { width: 100%; height: 36px; border-radius: 18px; border: 1px solid var(--line2); background: var(--card3); color: var(--ink); padding: 0 14px; font: 600 16px var(--mono); text-transform: uppercase; outline: none; -webkit-appearance: none; appearance: none; }
+.m-search input::placeholder { text-transform: none; color: var(--muted); font-weight: 400; }
+.m-search input:focus { border-color: var(--accent2); }
+.m-search .suggest { position: fixed; top: calc(54px + env(safe-area-inset-top)); left: 8px; right: 8px; max-height: 62vh; }
+.m-search .sg { padding: 12px; font-size: 13px; }
+.m-live { display: flex; align-items: center; gap: 6px; flex: none; font: 10px/1.25 var(--mono); color: var(--muted); text-align: right; }
+.m-live b { display: block; font-size: 10.5px; color: var(--ink2); }
+.m-live i { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+.m-live.live i { background: var(--up); animation: mpulse 1.6s infinite; }
+.m-live.live b { color: var(--up); }
+.m-live.stale i, .m-live.demo i { background: var(--gold); }
+.m-live.stale b, .m-live.demo b { color: var(--gold); }
+.m-live.err i { background: var(--down); } .m-live.err b { color: var(--down); }
+@keyframes mpulse { 0% { box-shadow: 0 0 0 0 rgba(0, 192, 96, .6); } 70% { box-shadow: 0 0 0 8px rgba(0, 192, 96, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 192, 96, 0); } }
+.m-demo { background: rgba(245, 158, 11, .12); color: var(--gold); font-size: 12px; padding: 7px 12px; border-bottom: 1px solid rgba(245, 158, 11, .4); }
+
+.m-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px 2px; scrollbar-width: none; }
+.m-tabs::-webkit-scrollbar { display: none; }
+.m-tabs button { flex: none; height: 30px; padding: 0 13px; border-radius: 15px; border: 1px solid var(--line2); background: var(--card3); font: 700 12px var(--mono); color: var(--ink2); }
+.m-tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+body[data-view="watch"] .m-tabs, body[data-view="review"] .m-tabs, body[data-view="settings"] .m-tabs { display: none; }
+
+.m-views { padding: 8px 8px 0; max-width: 760px; margin: 0 auto; }
+.m-view.hidden { display: none !important; }
+body.m .card { padding: 12px; margin-bottom: 10px; border-radius: 12px; }
+
+/* ---------- Thanh điều hướng dưới ---------- */
+.m-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--top); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.m-nav button { height: 60px; border: 0; background: transparent; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 600 10.5px var(--sans); }
+.m-nav button.on { color: var(--accent2); }
+.m-nav button.on svg { filter: drop-shadow(0 0 6px rgba(34, 211, 238, .45)); }
+
+/* ---------- Giá (hero) ---------- */
+.m-hero-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.m-sym { font: 800 21px var(--mono); }
+.m-sym small { font: 600 11px var(--mono); color: var(--muted); }
+.m-name { max-width: 70vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-hero .icon-btn.star { width: 40px; height: 40px; }
+.m-price { font: 800 32px/1.15 var(--mono); margin: 6px 0 8px; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.m-price span { font-size: 15px; font-weight: 700; }
+.m-price.up { color: var(--up); } .m-price.down { color: var(--down); } .m-price.ref { color: var(--refc); }
+.m-price.ceil { color: var(--ceil); } .m-price.floorc { color: var(--floorc); }
+.m-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.m-trio div { background: var(--card3); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 11px; color: var(--muted); }
+.m-trio b { display: block; font: 700 13.5px var(--mono); color: var(--ink); }
+.m-trio .ceil b { color: var(--ceil); } .m-trio .ref b { color: var(--refc); } .m-trio .floorc b { color: var(--floorc); }
+.m-upd { margin-top: 8px; }
+
+/* ---------- Biểu đồ nhỏ ---------- */
+.m-mini { padding: 10px 8px 8px; }
+.m-mini-svg { width: 100%; height: auto; display: block; font-family: var(--mono); }
+.m-mini-ax { fill: var(--muted); font-size: 9.5px; }
+.m-mini-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+.m-panel .dec-btns { flex-wrap: wrap; }
+.m-disc { font-size: 11px; color: var(--muted); text-align: center; padding: 4px 12px 14px; margin: 0; }
+
+/* ---------- Màn biểu đồ ---------- */
+.m-chart-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 2px 8px; font: 600 14px var(--mono); }
+.m-chart-head .up { color: var(--up); } .m-chart-head .down { color: var(--down); } .m-chart-head .ref { color: var(--refc); }
+.m-sym-s { font-size: 16px; }
+.m-ctl { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+.m-ctl::-webkit-scrollbar { display: none; }
+.m-ctl .seg { flex: none; }
+body.m .seg button { height: 30px; min-width: 38px; font-size: 12px; padding: 0 8px; }
+.m-chart-area { height: 60vh; min-height: 330px; margin: 0 -8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.m-chart-area .legend { font-size: 10.5px; max-width: calc(100% - 70px); }
+.m-chart-area .lg-chips .lg-chip .lg-x, .m-chart-area .pane-ctrls { display: none; }
+.m-ctl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 2px; }
+.chip-tg { height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--line2); background: var(--card3); font: 600 12px var(--mono); color: var(--ink2); }
+.chip-tg.on { border-color: var(--accent2); color: var(--accent2); }
+body.m .chips button { height: 32px; padding: 0 12px; font-size: 12px; }
+
+/* ---------- Danh mục ---------- */
+.m-watch-top { display: flex; gap: 6px; margin-bottom: 8px; }
+.m-watch-top .input { height: 40px; text-transform: uppercase; }
+.m-watch-top .input::placeholder { text-transform: none; }
+.m-watch-top .btn { height: 40px; flex: none; }
+.m-wl { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card2); margin-bottom: 10px; }
+.m-wrow { display: grid; grid-template-columns: minmax(62px, 1fr) minmax(70px, 1fr) minmax(0, 1.7fr) 28px; align-items: center; gap: 6px; padding: 10px 6px 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.m-wrow:last-child { border-bottom: 0; }
+.m-wrow:active { background: var(--hover); }
+.m-w1 b { font: 800 15px var(--mono); display: block; }
+.m-w1 small { font-size: 10.5px; }
+.m-w2 { text-align: right; font-family: var(--mono); }
+.m-w2 b { display: block; font-size: 14px; }
+.m-w2 small { font-size: 11px; }
+.m-w2.up { color: var(--up); } .m-w2.down { color: var(--down); } .m-w2.ref { color: var(--refc); }
+.m-w3 { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; }
+.m-w3 .pill { font-size: 10px; padding: 1px 5px; white-space: nowrap; }
+.m-w3 .pill small { opacity: .7; margin-left: 3px; font-weight: 600; }
+
+/* ---------- Rà soát (thu gọn) ---------- */
+#vReview .toolbar-line { flex-wrap: wrap; }
+#vReview .an-grid { grid-template-columns: minmax(0, 1fr); }
+#vReview .dec-btns { flex-wrap: wrap; }
+#vReview .dec-btns .btn.primary { width: 100%; justify-content: center; }
+
+/* ---------- Cài đặt ---------- */
+.m-set { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; margin: 6px 0; }
+.m-set select { width: auto; }
+#vSettings .dec-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#vSettings .card > .btn { margin-top: 8px; }
+.m-row2 { display: flex; gap: 6px; margin-top: 4px; }
+
+/* ---------- Danh sách chỉ báo ---------- */
+.m-indlist { display: flex; flex-direction: column; gap: 6px; }
+.m-ind { display: grid; grid-template-columns: 74px 1fr 24px; gap: 8px; align-items: center; text-align: left; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card3); color: var(--ink2); font-size: 12px; }
+.m-ind b { font: 700 12px var(--mono); color: var(--ink); }
+.m-ind i { font-style: normal; font-weight: 800; color: var(--muted); text-align: center; }
+.m-ind.on { border-color: var(--accent2); }
+.m-ind.on i { color: var(--up); }
+
+/* ---------- Hộp thoại kiểu "tấm trượt" từ dưới lên ---------- */
+body.m .modal-bg { padding: 0; place-items: end stretch; }
+body.m .modal, body.m .modal.wide { width: 100%; max-height: 90vh; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+body.m #toasts { left: 10px; right: 10px; bottom: calc(72px + env(safe-area-inset-bottom)); }
+body.m .toast { max-width: none; }
+
+@media (min-width: 700px) {
+  .m-chart-area { margin: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+}
+
+/* ---------- Màn con (Thị trường, Thêm) · chuông ---------- */
+.m-sub { display: flex; width: 100%; margin-bottom: 10px; }
+.m-sub button { flex: 1; height: 34px; font-size: 12.5px; position: relative; }
+.m-sub [data-alert-badge] { display: inline-block; min-width: 16px; height: 16px; padding: 0 4px; margin-left: 4px; border-radius: 8px; background: var(--down); color: #fff; font: 700 10px/16px var(--mono); }
+.m-sub [data-alert-badge].hidden { display: none; }
+.m-top .icon-btn.bell { width: 36px; height: 36px; flex: none; color: var(--ink2); }
+@media (max-width: 430px) { .m-brand b { display: none; } .m-live span { max-width: 62px; } }
+#vAccount .pp-sum, #vAccount .pp-sleeves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#vAccount .pp-sum b { font-size: 14px; }
+#vAccount .pp-act .btn.primary { flex: 1 1 100%; justify-content: center; height: 42px; font-size: 14px; }
+#vAccount .pp-tabs, #vPicks .pk-tabs { display: flex; width: 100%; }
+#vAccount .pp-tabs button, #vPicks .pk-tabs button { flex: 1; justify-content: center; }
+#vPicks .toolbar-line { flex-wrap: wrap; }
+.pk-card .btn.primary { height: 32px; }
+body.m .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.m .form-grid > label:has(select[data-od="acc"]), body.m .form-grid > label:has(input[data-od="sym"]) { grid-column: span 1; }
+body.m .od-side { margin-top: 0; grid-column: 1 / -1; display: flex; }
+body.m .od-side button { flex: 1; height: 40px; }
+body.m .toolbar-line .seg { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+body.m .toolbar-line .seg button { white-space: nowrap; flex: none; }
+body.m .toast { font: 500 13px/1.4 var(--sans); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+body.m .m-views { overflow-x: hidden; }
+/* hướng dẫn cài như app trên iPhone */
+.m-install { position: relative; margin: 8px 8px 0; padding: 10px 38px 10px 12px; border-radius: 12px; background: rgba(34, 211, 238, .1); border: 1px solid rgba(34, 211, 238, .45); font-size: 13px; line-height: 1.5; }
+.m-install .ios-share { display: inline-block; padding: 0 5px; border-radius: 5px; background: var(--accent); color: #fff; font-weight: 700; }
+.m-install .icon-btn { position: absolute; top: 6px; right: 6px; }

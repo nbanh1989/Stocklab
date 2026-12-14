@@ -1,0 +1,5 @@
+du_lieu/
+.netlify/
+__pycache__/
+*.tmp
+.DS_Store
