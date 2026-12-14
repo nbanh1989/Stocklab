@@ -32,14 +32,18 @@
     return {
       symbol: sym, recent: [sym, ...(sh.watchlist || CFG.watchlist).filter((s) => s !== sym)].slice(0, 6), res: 'D', range: '6t', chartType: 'candle',
       plan: sh.plan && sh.plan !== 'none' ? sh.plan : 'medium', consMarks: true, theme: sh.theme || 'dark', view: 'decide', refresh: 10, sub: { market: 'picks', more: 'alerts' },
-      scalePct: false, scaleLog: false, scaleAuto: true, signals: {},
+      scalePct: false, scaleLog: false, scaleAuto: true, sigV: 1,
+      signals: Object.fromEntries((CFG.defaultSignals || ['tplus']).map((id) => [id, U.clone(Signals.get(id).params)])),
       indicators: [newInd('ma', { lines: [{ type: 'SMA', period: 20, color: '#f59e0b' }, { type: 'SMA', period: 50, color: '#38bdf8' }] }), newInd('vol'), newInd('consensus')],
     };
   };
   function loadState() {
     const sh = U.store.get('state', null) || {};
-    const st = { ...defaultState(), ...(U.store.get('mstate', null) || {}) };
+    const ms = U.store.get('mstate', null) || {};
+    const st = { ...defaultState(), ...ms };
     st.indicators = (st.indicators || []).filter((x) => IndicatorRegistry.get(x.id));
+    if (!ms.sigV) { st.sigV = 1; st.signals = { ...(st.signals || {}), tplus: U.clone(Signals.get('tplus').params) }; }
+    st.signals = Object.fromEntries(Object.entries(st.signals || {}).filter(([id]) => Signals.get(id)));
     st.watchlist = Array.isArray(sh.watchlist) ? sh.watchlist : [...CFG.watchlist];
     st.risk = { ...Agents.DEFAULT_RISK, ...(sh.risk || {}) };
     st.alerts = { on: true, sound: true, notify: false, watch: true, ...(sh.alerts || {}) };
@@ -260,6 +264,7 @@
       else if (a === 'res') this.setRes(m.dataset.k);
       else if (a === 'range') this.chart.setRange(m.dataset.k);
       else if (a === 'ind') this.toggleIndicator(m.dataset.k);
+      else if (a === 'sig') this.toggleSignal(m.dataset.k);
       else if (a === 'plan') this.setPlanHorizon(m.dataset.k);
       else if (a === 'marks') { st.consMarks = !st.consMarks; this.saveState(); this.applyDecision(); this.renderChartCtl(); }
       else if (a === 'more-ind') this.openIndicators();
@@ -476,6 +481,9 @@
         <div class="m-ctl-row"><span class="muted small">Kế hoạch:</span>
           <div class="seg">${Object.values(Agents.HORIZONS).map((hz) => `<button data-m="plan" data-k="${hz.key}" class="${st.plan === hz.key ? 'on' : ''}">${hz.abbr}</button>`).join('')}<button data-m="plan" data-k="none" class="${st.plan === 'none' ? 'on' : ''}">Ẩn</button></div>
           <button class="chip-tg ${st.consMarks ? 'on' : ''}" data-m="marks">Điểm M/B</button></div>
+        <div class="m-ctl-row"><span class="muted small">Robot tín hiệu:</span></div>
+        <div class="chips">${Signals.list.map((s) => `<button data-m="sig" data-k="${s.id}" class="${(st.signals || {})[s.id] ? 'on' : ''}" title="${U.esc(s.desc)}">${U.esc(s.button ? s.button.replace("ROBOT", "Robot") : s.short)}</button>`).join('')}</div>
+        <div class="m-ctl-row"><span class="muted small">Chỉ báo:</span></div>
         <div class="chips">${MIND.map(([id, l]) => `<button data-m="ind" data-k="${id}" class="${on.has(id) ? 'on' : ''}">${l}</button>`).join('')}<button data-m="more-ind">＋ Khác</button></div>
         <div class="note">Chạm giữ rồi kéo trên biểu đồ để xem giá từng phiên; hai ngón để phóng to. Hộp kế hoạch bên phải: vùng mua, cắt lỗ, mục tiêu của kỳ hạn đã chọn.</div>`;
     },
@@ -489,6 +497,14 @@
       const st = this.state; const ex = st.indicators.find((x) => x.id === id);
       if (ex) st.indicators = st.indicators.filter((x) => x !== ex); else st.indicators.push(newInd(id, params));
       this.afterIndicatorsChange();
+    },
+    // bật/tắt robot tín hiệu (mũi tên MUA/BÁN trên nến), giống hàng nút robot ở bản máy tính
+    toggleSignal(id) {
+      const s = this.state.signals || (this.state.signals = {});
+      if (s[id]) delete s[id]; else s[id] = U.clone(Signals.get(id).params);
+      this.saveState(); this.chart.computeSignals(); this.renderChartCtl();
+      const on = !!s[id]; const sg = Signals.get(id);
+      U.toast(`${on ? 'Bật' : 'Tắt'} ${sg.name}${on ? ': mũi tên xanh = MUA, đỏ = BÁN' : ''}`, 'ok', 2200);
     },
     removeIndicator(uid) { this.state.indicators = this.state.indicators.filter((x) => x.uid !== uid); this.afterIndicatorsChange(); },
     moveIndicator(uid, dir) {
