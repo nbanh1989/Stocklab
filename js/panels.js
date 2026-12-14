@@ -621,6 +621,7 @@
 
     onClick(e) {
       if (e.target.closest('[data-rv]')) { ReviewUI.onClick(this.app, e); return; }
+      if (SetupsUI.onClick(this.app, e)) return;
       if (this.tab === 'picks' && PicksUI.onClick(this.app, e)) return;
       if (this.tab === 'paper' && PaperUI.onClick(this.app, e)) return;
       if (this.tab === 'alerts' && Notify.onClick(this.app, e)) return;
@@ -636,7 +637,7 @@
     }
     onChange(e) {
       const t = e.target;
-      if (PicksUI.onChange(this.app, e) || PaperUI.onChange(this.app, e) || Notify.onChange(this.app, e)) return;
+      if (PicksUI.onChange(this.app, e) || PaperUI.onChange(this.app, e) || Notify.onChange(this.app, e) || SetupsUI.onChange(this.app, e)) return;
       if (t.matches('[data-rv-scope]')) U.store.set('reviewScope', t.value);
       if (t.matches('[data-wave-mult]')) { this.waveMult = +t.value; this.render(); }
       if (t.matches('[data-scan-universe]')) { U.store.set('scanUniverse', t.value); this.render(); }

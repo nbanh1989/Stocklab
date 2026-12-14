@@ -308,9 +308,10 @@
   }
 
   // Phần cuối phiên D: dời cắt lỗ, quyết định bán/mua cho phiên sau (dùng dữ liệu đến hết phiên D)
-  function robotClose(acc, day, data, index, tuned) {
+  function robotClose(acc, day, data, index, tuned, app) {
     const S = acc.settings; const risk0 = { ...Agents.DEFAULT_RISK, ...((window.App && App.state && App.state.risk) || {}) };
-    const idx = upTo(index, day); const nd = nextDay(day); const dec = {};
+    const idx = upTo(index, day); const nd = nextDay(day); const dec = {}; const C = Setups.cfg(app || window.App); const gates = {};
+    const gateFor = (sym) => { if (gates[sym] !== undefined) return gates[sym]; const r = dec[sym]; try { gates[sym] = r && r.d ? Setups.gate(r.d, Setups.scan(r.b, idx), idx, app || window.App, sym) : null; } catch (e) { gates[sym] = null; } return gates[sym]; };
     const decideFor = (sym, hz) => {
       if (dec[sym] !== undefined) return dec[sym];
       const x = data[sym]; if (!x || !x.bars) return (dec[sym] = null);
@@ -325,6 +326,13 @@
       const hp = Agents.params(p.hz === 'tplus' ? 'short' : p.hz, tuned); const c = r.b[r.b.length - 1].close; const atr = r.d.atr;
       const trail = c - (p.hz === 'tplus' ? 1.5 : hp.stopAtr) * atr;
       p.lots.forEach((l) => { const L = acc.lots.find((x) => x.id === l.id); if (L && atr) L.stop = Math.max(L.stop ?? -Infinity, MD.round(trail, 'HOSE', 'down')); });
+      // cảnh báo phân phối/bán (mẫu hình đã kiểm định) -> siết cắt lỗ còn 1 ATR dưới giá đóng cửa
+      const gp = gateFor(p.sym);
+      if (gp && gp.distWarn && gp.distWarn.some((a) => a.ev && a.ev.edgeOk) && atr) {
+        const tight = MD.round(c - atr, 'HOSE', 'down'); let moved = false;
+        p.lots.forEach((l) => { const L = acc.lots.find((x) => x.id === l.id); if (L && (L.stop ?? -Infinity) < tight) { L.stop = tight; moved = true; } });
+        if (moved) robotLog(acc, day, `Siết cắt lỗ ${p.sym} (${HZ[p.hz].abbr}) lên ${U.price(tight)} do ${gp.distWarn.map((a) => a.s.name).join(', ')}`, 'warn');
+      }
       if (acc.pending.some((o) => o.side === 'sell' && o.sym === p.sym && o.hz === p.hz)) continue;
       let why = null;
       if (p.hz === 'tplus') { const t = tplusSig(r.b); if (t.sell) why = 'Tín hiệu bán T+ (MACD dưới tín hiệu, giá thủng MA20)'; else if (TD.between(p.firstDay, day) >= S.tplusMaxHold) why = `Giữ đủ ${S.tplusMaxHold} phiên (T+)`; }
@@ -351,10 +359,14 @@
           const t = tplusSig(r.b); const h = r.d.horizons.short; if (!h || !t.buy || t.prev) continue;
           const val = MD.avgValue(r.b, 20); const c = r.b[r.b.length - 1].close;
           if (val < Screener.RULES.short.minValue || -h.plan.stopPct > 7 || (r.d.market.score != null && r.d.market.score < -30)) continue;
+          if (C.on) { // chỉ vào lệnh T+ khi tín hiệu T+ đã được kiểm định có lợi thế và không có cảnh báo phân phối
+            const g = gateFor(sym); const e = g ? Setups.evidence('tplus', g.mkt, U.store.get('setupStats', null), C.minN) : null;
+            if (!g || !e || !e.edgeOk || e.win < Setups.winNeed(C, 'short') || g.distWarn.length || (g.mktDist != null && g.mktDist >= C.maxMktDist)) continue;
+          }
           cands.push({ sym, score: h.score, limit: c * 1.01, stop: Math.max(h.plan.stop, c * 0.95), t1: h.plan.t1, t2: h.plan.t2, w: Math.max(10, Math.min(S.maxWeight, h.size ? h.size.rawWeight || 20 : 20)), why: `Tín hiệu mua T+ (MACD trên tín hiệu, giá trên MA20, KL ${U.num(t.rvol || 0, 2)}× TB) · NH ${h.score100}/100` });
         } else {
           const h = r.d.horizons[hz]; if (!h) continue;
-          const ck = Screener.check(hz, r.b, r.d, h); if (!ck.pass) continue;
+          const ck = Screener.check(hz, r.b, r.d, h, C.on ? gateFor(sym) : null); if (!ck.pass) continue;
           cands.push({ sym, score: h.score, limit: h.plan.buyHigh, stop: h.plan.stop, t1: h.plan.t1, t2: h.plan.t2, w: Math.min(S.maxWeight, h.size ? h.size.weight : 0), why: `Đạt quy tắc ${h.abbr} · ${h.action} ${h.score100}/100` });
         }
       }
@@ -384,13 +396,13 @@
       const closed = TD.lastClosed();
       if (!acc.lastDay) { // tài khoản mới: quyết định trên giá đóng cửa phiên bắt đầu, lệnh đầu tiên cho phiên sau
         const d0 = acc.firstDecisionDay && acc.firstDecisionDay <= closed ? TD.days.filter((d) => d <= acc.firstDecisionDay).pop() : closed;
-        robotClose(acc, d0, data, index, tuned); acc.lastDay = d0;
+        robotClose(acc, d0, data, index, tuned, app); acc.lastDay = d0;
         robotLog(acc, d0, `Robot bắt đầu với ${U.num(acc.initial / 1e6, 0)} triệu: T+ ${acc.settings.alloc.tplus}% · NH ${acc.settings.alloc.short}% · TH ${acc.settings.alloc.medium}% · DH ${acc.settings.alloc.long}%`, 'info', false);
       }
       const todo = TD.days.filter((d) => d > acc.lastDay && d <= closed);
       let k = 0;
       for (const d of todo) {
-        robotIntraday(acc, d, data, true); robotClose(acc, d, data, index, tuned); acc.lastDay = d;
+        robotIntraday(acc, d, data, true); robotClose(acc, d, data, index, tuned, app); acc.lastDay = d;
         if (onProgress) onProgress(`Phiên ${d.split('-').reverse().join('/')}`, ++k, todo.length);
         if (k % 3 === 0) await new Promise((r) => setTimeout(r, 0));
       }

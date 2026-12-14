@@ -25,6 +25,8 @@
         <b>${h.abbr}</b><span class="pill ${h.cls}">${h.action}</span><small>${h.score100}</small></button>`).join('')}
       ${d.tentative ? '<span class="tag ref" title="Phiên chưa đóng cửa: tín hiệu tính trên nến ngày đang chạy, có thể đổi đến 14:45">⏳ tạm tính</span>' : ''}
       ${d.tuned ? `<span class="tag on" title="Đang dùng thông số đã rà soát & tối ưu ngày ${U.esc(d.tuned.date)}">⚙ tối ưu</span>` : ''}
+      ${d.gate && d.gate.anyPass ? `<span class="tag up" title="Đạt cổng xác suất cao: Hội đồng đồng thuận cao + mẫu hình đã kiểm định có lợi thế">★ ${Object.entries(d.gate.horizons).filter(([, x]) => x.pass).map(([k]) => Agents.HORIZONS[k].abbr).join('/')} xác suất cao</span>` : ''}
+      ${d.gate && d.gate.distWarn && d.gate.distWarn.length ? `<span class="tag down" title="${U.esc(d.gate.distWarn.map((a) => a.s.name).join(', '))}">⚠ ${d.gate.distWarn.map((a) => a.s.abbr).join(' ')}</span>` : ''}
       <span class="ds-sep"></span>
       <span class="ds-kv" title="Agent Thị trường chung: xu hướng VN-Index và ngày phân phối">Thị trường <b class="${m[1]}">${m[0]}</b></span>
       ${cur && cur.size ? `<span class="ds-kv" title="Tỷ trọng gợi ý theo rủi ro cho kỳ hạn ${cur.label}">Tỷ trọng ${cur.abbr} <b class="${cur.size.weight > 0 ? 'up' : 'muted'}">${U.num(cur.size.weight, 1)}%</b>${cur.size.shares ? ` ≈ ${U.num(cur.size.shares)} cp` : ''}</span>` : ''}
@@ -57,6 +59,7 @@
         ${h.fitBad ? `<div class="note">⚠ <b>Mã này lịch sử kém với hệ thống</b> ở kỳ hạn ${h.label} (${h.fit.n} lệnh, kỳ vọng ${U.pct(h.fit.exp, 1)}/lệnh) → tỷ trọng gợi ý đã giảm 50%.</div>` : ''}
         ${d.tentative ? '<div class="note">⏳ <b>Tạm tính trong phiên</b>: nến ngày chưa đóng, kết quả có thể đổi đến khi đóng cửa (14:45). Tín hiệu xác nhận dựa trên giá đóng cửa.</div>' : ''}
       </div>
+      ${d.gate && window.SetupsUI ? `<div class="sub-card"><div class="mini-h">Khuyến nghị cuối · tín hiệu sớm & xác suất</div>${SetupsUI.panel(app, d.gate, h.key)}</div>` : ''}
       <div class="sub-card">
         <div class="mini-h">Kế hoạch giao dịch</div>
         <div class="kv"><span>Vùng mua</span><b class="accent">${P(p.buyLow)} – ${P(p.buyHigh)}</b></div>

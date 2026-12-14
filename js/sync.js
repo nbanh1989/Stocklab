@@ -11,7 +11,7 @@
  * Mở bằng file:// (không chạy server.py) thì bỏ qua đồng bộ.
  * ===================================================================== */
 (function () {
-  const KEYS = ['state', 'paper', 'journal', 'tuned', 'picks', 'alertLog', 'reviewResults'];
+  const KEYS = ['state', 'paper', 'journal', 'tuned', 'picks', 'alertLog', 'reviewResults', 'setupStats'];
   const S = { on: false, info: null, ver: U.store.get('syncVer', {}), dirty: U.store.get('syncDirty', {}), timers: {}, busy: {}, onChange: null };
   const raw = { get: (k) => U.store.get(k, null), set: U.store.set.bind(U.store) };
 

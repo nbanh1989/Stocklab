@@ -24,6 +24,8 @@
     const scope = U.store.get('reviewScope', 'VN30');
     const prog = rv.running ? `<div class="rv-prog"><i style="width:${rv.total ? (rv.done / rv.total) * 100 : 5}%"></i></div><div class="muted small">${U.esc(rv.label || '')} ${rv.total ? `${rv.done}/${rv.total}` : ''}</div>` : '';
     return `
+      ${window.SetupsUI ? SetupsUI.reviewHtml(app, compact) : ''}
+      <h4 class="rv-h">${U.icon('refresh', 14)} Rà soát & tối ưu thông số Hội đồng</h4>
       <div class="toolbar-line">
         <label>Rổ mã:</label>
         <select class="input sm" data-rv-scope>

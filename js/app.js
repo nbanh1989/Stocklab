@@ -85,7 +85,7 @@
       this._paperBusy = true; this._paperAt = Date.now();
       try {
         if (!TD.days.length || force) { TD.set(await MD.daily('VNINDEX', { minFresh: 30 })); }
-        Paper.ensureDefaults();
+        Paper.ensureDefaults(); SetupsUI.auto(this);
         await Notify.refreshHeld(); await Notify.refreshDecisions(this);
         Notify.paperEvents(this, await Paper.tick(this, { force }));
         Notify.checkHoldings(this); Notify.reminders(this);
@@ -267,6 +267,7 @@
       try {
         const t0 = performance.now();
         this.decision = Agents.decide(ex.daily, { index: ex.index, pe: ex.pe, pb: ex.pb, foreign: ex.foreign, risk: this.state.risk, isIndex: U.isIndex(sym), tplus: (this.state.signals || {}).tplus, tuned: Optimizer.get(), symbol: sym });
+        if (this.decision && !U.isIndex(sym)) try { this.decision.gate = Setups.gate(this.decision, Setups.scan(ex.daily, ex.index), ex.index, this, sym); } catch (e) { console.warn('gate', e); }
         this.decisionMs = performance.now() - t0;
         // phiên chưa đóng cửa: nến ngày cuối đang chạy -> tín hiệu chỉ là tạm tính
         const lastT = ex.daily[ex.daily.length - 1].time;
@@ -315,6 +316,7 @@
             const [pe, pb] = U.isIndex(s) ? [[], []] : await Promise.all([DataAPI.ratioHistory(s, 'PRICE_TO_EARNINGS').catch(() => []), DataAPI.ratioHistory(s, 'PRICE_TO_BOOK').catch(() => [])]);
             const d = Agents.decide(bars, { index: idx, pe, pb, light: true, risk: this.state.risk, isIndex: U.isIndex(s), tuned: Optimizer.get(), symbol: s });
             this.wlDec[s] = d;
+            try { if (d && !U.isIndex(s)) { d.gate = Setups.gate(d, Setups.scan(bars, idx), idx, this, s); Notify.setupAlerts(this, s, d); } } catch (e) { /* */ }
             try { Journal.evaluate(s, bars, this.state.risk); if (d && !DataAPI.demo) Journal.log(s, { ...d, tentative: U.isTradingTime() && U.date(bars[bars.length - 1].time) === U.date(Date.now() / 1000 + 7 * 3600) }); } catch (e) { /* */ }
             if (s !== this.state.symbol) DecisionUI.Alerts.check(this, s, d, false);
           } catch (e) { /* bỏ qua mã lỗi */ }

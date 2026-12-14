@@ -70,7 +70,9 @@
     for (const s of syms) {
       try {
         const bars = await MD.daily(s); const r = await MD.ratios(s);
-        N.dec[s] = { d: Agents.decide(bars, { index: idx, pe: r.pe, pb: r.pb, light: true, tuned: Optimizer.get(), symbol: s, risk: app.state.risk }), bars };
+        const d = Agents.decide(bars, { index: idx, pe: r.pe, pb: r.pb, light: true, tuned: Optimizer.get(), symbol: s, risk: app.state.risk });
+        if (d) try { d.gate = Setups.gate(d, Setups.scan(bars, idx), idx, app, s); } catch (e) { /* */ }
+        N.dec[s] = { d, bars };
       } catch (e) { /* bỏ qua */ }
     }
   };
@@ -95,9 +97,26 @@
             if (h && h.cls === 'down') N.send(app, { title: `🔻 ${t} Hội đồng hạ xuống ${h.action}`, msg: `Điểm ${h.score100}/100 (${p.qty ? U.pct(p.pnlPct, 1) : ''}). Cân nhắc ${h.action === 'BÁN' ? 'bán' : 'giảm tỷ trọng'}: ${sellTxt}.`, type: 'err', kind: 'hold', sym: p.sym, key: `${base}|sig|${h.action}` });
           }
         }
+        // mẫu hình bán/phân phối đã kiểm định xuất hiện trên mã đang giữ
+        const dw = x && x.d && x.d.gate ? x.d.gate.distWarn.filter((a) => !a.ev || a.ev.edgeOk) : [];
+        if (dw.length) {
+          const atr = x.d.atr || 0; const tight = atr ? MD.round(px - atr, 'HOSE', 'down') : null;
+          N.send(app, { title: `⚠️ ${t} cảnh báo ${dw.some((a) => a.s.side === 'sell') ? 'BÁN' : 'PHÂN PHỐI'}`, msg: `${dw.map((a) => `${a.s.name}${a.ev && a.ev.n ? ` (đúng ${U.num(a.ev.win, 0)}%/${a.ev.n} lần)` : ''}`).join('; ')}. Gợi ý: ${tight && (p.stop == null || tight > p.stop) ? `siết cắt lỗ lên ${P(tight)}` : 'giữ cắt lỗ chặt'}${p.pnl > 0 ? ', cân nhắc chốt 1/2 để bảo vệ lãi' : ''}; ${sellTxt}.`, type: 'warn', kind: 'hold', sym: p.sym, key: `${base}|dist|${dw.map((a) => a.id).join(',')}` });
+        }
         if (p.sellable > 0 && p.lots.some((l) => TD.between(l.day, TD.today()) === 2)) N.send(app, { title: `📦 ${t} hàng T+2 đã về`, msg: `${U.num(p.sellable, 0)} cp đã bán được. Lãi/lỗ hiện tại ${U.pct(p.pnlPct, 1)}.`, type: 'info', kind: 'hold', sym: p.sym, key: `${base}|t2arrive`, push: false });
       }
     }
+  };
+
+  // Danh mục theo dõi: báo khi đạt "MUA – XÁC SUẤT CAO" hoặc có cảnh báo phân phối/bán đã kiểm định
+  N.setupAlerts = (app, sym, d) => {
+    const al = app.state.alerts || {}; const g = d && d.gate; if (!g || al.on === false || al.watch === false || DataAPI.demo) return;
+    for (const [k, x] of Object.entries(g.horizons)) {
+      if (!x.pass) continue; const h = d.horizons[k]; const P = (v) => U.price(v, sym);
+      N.send(app, { title: `★ ${sym} · ${h.abbr} MUA – XÁC SUẤT CAO`, msg: `${x.best.s.name} (${x.best.s.who}) · thắng ${U.num(x.p, 0)}% trên ${x.n} lần (ngẫu nhiên ${U.num(x.best.ev.base, 0)}%) · ${h.agree}/${h.voters} agent đồng thuận · vùng mua ${P(h.plan.buyLow)}–${P(h.plan.buyHigh)}, cắt lỗ ${P(h.plan.stop)}, MT1 ${P(h.plan.t1)}.`, type: 'ok', kind: 'signal', sym, key: `hc|${sym}|${k}|${x.best.id}` });
+    }
+    const dw = g.distWarn.filter((a) => a.ev && a.ev.edgeOk);
+    if (dw.length) N.send(app, { title: `⚠️ ${sym} cảnh báo ${dw.some((a) => a.s.side === 'sell') ? 'bán' : 'phân phối'}`, msg: `${dw.map((a) => `${a.s.name} (đúng ${U.num(a.ev.win, 0)}%/${a.ev.n} lần)`).join('; ')} — chưa nên mua mới; nếu đang giữ thì siết cắt lỗ.`, type: 'warn', kind: 'signal', sym, key: `dist|${sym}|${dw.map((a) => a.id).join(',')}` });
   };
 
   // Báo các sự kiện từ tài khoản ảo (khớp lệnh, Robot)

@@ -174,6 +174,21 @@ Thanh dưới: **Quyết định** (giá, trần/TC/sàn, biểu đồ 90 phiên
 
 **Đồng bộ máy tính ↔ điện thoại**: khi chạy qua `server.py`, tài khoản ảo, sổ khuyến nghị, thông số tối ưu, danh mục đề xuất, nhật ký cảnh báo, danh mục theo dõi, vốn & rủi ro được lưu chung ở `du_lieu/dong_bo.json` trên máy tính, tự cập nhật 20 giây/lần; hai máy cùng sửa thì tự gộp.
 
+## 2h. Mẫu hình chuyên gia & cổng "MUA – XÁC SUẤT CAO" (`js/setups.js`)
+
+**21 mẫu hình / tín hiệu được viết thành quy tắc** (mỗi cái ghi rõ của ai):
+- Mua: Pocket pivot (Morales & Kacher), Phá nền có khối lượng (O'Neil – CAN SLIM), VCP (Minervini), Điều chỉnh về EMA21 (Minervini/Weinstein), RSI(2) quá bán trên MA200 (Connors), Squeeze (John Carter), Spring (Wyckoff), Đường RS lập đỉnh trước giá (IBD), Sát đỉnh 52 tuần (George & Hwang), Bắt đầu giai đoạn 2 (Weinstein), Giao cắt vàng, Robot T+ (MACD & SMA20, RVOL ≥ 0,85).
+- Bán / phân phối (phát hiện sớm): Phiên phân phối dồn dập ≥ 5/25 phiên (O'Neil), Churning, Tăng nóng kiệt sức, Thủng MA50 với khối lượng lớn, Upthrust (Wyckoff), Phân kỳ OBV (Granville), Phá nền thất bại, Giao cắt tử thần, Tín hiệu bán T+. Thêm bộ đếm **phiên phân phối của VN-Index** để biết thị trường chung có đang bị xả.
+
+**Kiểm định trên dữ liệu VN** (tab *Rà soát & Tối ưu* → *Kiểm định mẫu hình*; tự chạy lại mỗi 7 ngày): ~10 năm, các mã VN30 + danh mục theo dõi. Mỗi tín hiệu mua được đo: vào ở giá mở cửa phiên sau, cắt lỗ = min(k × ATR, trần %) theo kỳ hạn, mục tiêu MT1 = 1,5R (NH) / 2R (TH, DH); chỉ được bán từ T+2; cùng phiên chạm cả hai thì tính thua; đã trừ phí + thuế. Tín hiệu bán được đo bằng "giá giảm 1R trước khi tăng 1R". So với **mốc ngẫu nhiên** (vào lệnh đều đặn mỗi 5 phiên với cùng luật). Mẫu hình chỉ được dùng ("Có lợi thế") khi: ≥ 30 lần xuất hiện, **cận dưới khoảng tin cậy 95% (Wilson) cao hơn mốc ngẫu nhiên**, và lợi nhuận trung bình > 0. Kết quả tách theo thị trường chung tăng (VN-Index > MA200) / giảm, và theo từng mã.
+
+**Cổng khuyến nghị cuối — chỉ "MUA – XÁC SUẤT CAO" khi đủ 7 điều kiện**:
+1. Hội đồng Agent của kỳ hạn đó cho MUA; 2. ≥ 66% agent cùng chiều; 3. có mẫu hình mua *đã kiểm định có lợi thế* xuất hiện trong 3 phiên gần nhất; 4. xác suất chạm MT1 trước cắt lỗ ≥ ngưỡng (mặc định tự động = điểm hoà vốn + 10 điểm %: NH 50%, TH/DH 43%); 5. không có cảnh báo bán/phân phối đã kiểm định; 6. VN-Index < 6 phiên phân phối/25 phiên; 7. chính mã đó không phản ứng xấu với mẫu hình.
+
+Thiếu điều kiện → "MUA – CHỜ ĐỦ ĐIỀU KIỆN" / "TÍN HIỆU SỚM – THEO DÕI"; có cảnh báo → "CẢNH BÁO PHÂN PHỐI" / "BÁN – TÍN HIỆU XẤU". Cổng được dùng ở: bảng quyết định (khung *Khuyến nghị cuối*), danh mục đề xuất (cột *XS thắng*, quy tắc mới), Robot (vào lệnh phải qua cổng; mã đang giữ có cảnh báo phân phối → tự siết cắt lỗ về giá đóng cửa − 1 ATR), cảnh báo thời gian thực ("★ MUA – XÁC SUẤT CAO", cảnh báo phân phối cho mã đang giữ). Trên biểu đồ bật chip robot **Mẫu hình chuyên gia** để thấy các điểm này. Ngưỡng chỉnh ở cuối khung kiểm định (`data-hc`), lưu trong cấu hình.
+
+Giới hạn trung thực: các quy tắc là cách hiểu phổ biến, không phải công thức chính thức của tác giả; một mẫu hình hiệu quả ở Mỹ có thể không hiệu quả ở VN — vì vậy app *đo lại trên dữ liệu VN* và tự loại cái không có lợi thế. Ngưỡng khắt khe nghĩa là có thể nhiều ngày **không có mã nào đạt** — đó là chủ ý. Xác suất là tần suất quá khứ, không bảo đảm tương lai.
+
 ## 3. Cấu trúc thư mục
 
 ```
@@ -193,6 +208,7 @@ Stock Lab/
 │   ├── registry.js       Danh mục chỉ báo: cách vẽ lên biểu đồ ← thêm chỉ báo ở đây
 │   ├── signals.js        Robot tín hiệu mua/bán ← thêm/sửa robot ở đây
 │   ├── agents.js         ⭐ HỘI ĐỒNG AGENT: 9 agent, đồng thuận 3 kỳ hạn, kế hoạch, tỷ trọng, kiểm định
+│   ├── setups.js         ⭐ 21 mẫu hình chuyên gia, kiểm định trên dữ liệu VN, cổng "MUA – XÁC SUẤT CAO"
 │   ├── optimizer.js      Rà soát & tối ưu (trong mẫu / ngoài mẫu)
 │   ├── journal.js        Sổ khuyến nghị thực tế
 │   ├── screener.js       ⭐ Danh mục đề xuất mua + bảng quy tắc RULES
@@ -217,7 +233,7 @@ Stock Lab/
 └── README.md
 ```
 
-Thứ tự nạp file là quan trọng — `index.html`: `config → utils → sync → data → market → indicators → signals → agents → optimizer → journal → screener → paper → notify → registry → drawings → chart → panels → sidebar → decision → review → paperui → app`; `mobile.html` giống vậy nhưng không có `panels`, `sidebar`, `app` mà kết thúc bằng `mobile`.
+Thứ tự nạp file là quan trọng — `index.html`: `config → utils → sync → data → market → indicators → signals → agents → setups → optimizer → journal → screener → paper → notify → registry → drawings → chart → panels → sidebar → decision → review → paperui → app`; `mobile.html` giống vậy nhưng không có `panels`, `sidebar`, `app` mà kết thúc bằng `mobile`.
 
 ## 4. Tuỳ biến thường gặp
 
@@ -234,6 +250,7 @@ Mọi thay đổi: sửa file bằng trình soạn thảo (VS Code, TextEdit ở
 | Tần suất tự cập nhật giá | `js/config.js` → `refreshSeconds` |
 | Đổi tiêu chí chấm điểm "Khuyến nghị kỹ thuật" | `js/panels.js` → hàm `A.score` |
 | Đổi trọng số / ngưỡng của Hội đồng Agent | `js/agents.js` → phần `CẤU HÌNH` (HORIZONS, ACTIONS) |
+| Sửa/thêm mẫu hình chuyên gia, đổi luật đo thắng/thua | `js/setups.js` → mảng `LIST` (mỗi mẫu một hàm `f`), `HZ`, `CFG_DEF` |
 | Thêm một agent mới | `js/agents.js` → thêm 1 mục vào mảng `AGENTS`, rồi thêm id của nó vào `weights` của kỳ hạn muốn dùng |
 | Bố cục mẫu (Lướt sóng / Trung hạn / Dài hạn) | `js/app.js` → hằng `PRESETS` |
 | Đổi điều kiện mô hình giá | `js/panels.js` → hàm `A.patterns` |

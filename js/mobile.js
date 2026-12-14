@@ -140,7 +140,7 @@
       this._paperBusy = true; this._paperAt = Date.now();
       try {
         if (!TD.days.length || force) TD.set(await MD.daily('VNINDEX', { minFresh: 30 }));
-        Paper.ensureDefaults();
+        Paper.ensureDefaults(); SetupsUI.auto(this);
         await Notify.refreshHeld(); await Notify.refreshDecisions(this);
         Notify.paperEvents(this, await Paper.tick(this, { force }));
         Notify.checkHoldings(this); Notify.reminders(this);
@@ -230,6 +230,7 @@
       main.addEventListener('click', (e) => {
         const sv = e.target.closest('[data-subv]'); if (sv) { this.show(sv.dataset.subv); return; }
         if (e.target.closest('[data-rv]')) { ReviewUI.onClick(this, e); return; }
+        if (SetupsUI.onClick(this, e)) return;
         if (this.on('picks') && PicksUI.onClick(this, e)) return;
         if (this.on('account') && PaperUI.onClick(this, e)) return;
         if (this.on('alerts') && Notify.onClick(this, e)) return;
@@ -247,7 +248,7 @@
       });
       main.addEventListener('change', (e) => {
         const t = e.target;
-        if (PicksUI.onChange(this, e) || PaperUI.onChange(this, e) || Notify.onChange(this, e)) return;
+        if (PicksUI.onChange(this, e) || PaperUI.onChange(this, e) || Notify.onChange(this, e) || SetupsUI.onChange(this, e)) return;
         if (t.matches('[data-rv-scope]')) U.store.set('reviewScope', t.value);
         if (t.matches('[data-ms]')) this.onSetting(t);
         if (t.matches('[data-import]')) this.importConfig(t.files[0]);
@@ -379,6 +380,7 @@
       this.decisionLocked = false;
       try {
         this.decision = Agents.decide(ex.daily, { index: ex.index, pe: ex.pe, pb: ex.pb, foreign: ex.foreign, risk: this.state.risk, isIndex: U.isIndex(sym), tuned: Optimizer.get(), symbol: sym });
+        if (this.decision && !U.isIndex(sym)) try { this.decision.gate = Setups.gate(this.decision, Setups.scan(ex.daily, ex.index), ex.index, this, sym); } catch (e) { console.warn('gate', e); }
         const lastT = ex.daily[ex.daily.length - 1].time;
         if (this.decision) this.decision.tentative = U.isTradingTime() && U.date(lastT) === U.date(Date.now() / 1000 + 7 * 3600);
       } catch (e) { console.error('Agents', e); this.decision = null; }
@@ -600,6 +602,7 @@
             const [pe, pb] = U.isIndex(s) ? [[], []] : await Promise.all([DataAPI.ratioHistory(s, 'PRICE_TO_EARNINGS').catch(() => []), DataAPI.ratioHistory(s, 'PRICE_TO_BOOK').catch(() => [])]);
             const d = Agents.decide(bars, { index: idx, pe, pb, light: true, risk: this.state.risk, isIndex: U.isIndex(s), tuned: Optimizer.get(), symbol: s });
             this.wlDec[s] = d;
+            try { if (d && !U.isIndex(s)) { d.gate = Setups.gate(d, Setups.scan(bars, idx), idx, this, s); Notify.setupAlerts(this, s, d); } } catch (e) { /* */ }
             try { Journal.evaluate(s, bars, this.state.risk); if (d) Journal.log(s, { ...d, tentative: U.isTradingTime() && U.date(bars[bars.length - 1].time) === U.date(Date.now() / 1000 + 7 * 3600) }); } catch (e) { /* */ }
             if (s !== this.state.symbol) DecisionUI.Alerts.check(this, s, d, false);
           } catch (e) { /* bỏ qua mã lỗi */ }

@@ -74,6 +74,12 @@
       },
     },
     {
+      id: 'expert', name: 'Mẫu hình chuyên gia', short: 'Chuyên gia', button: 'Chuyên gia',
+      desc: "Đánh dấu các mẫu hình của chuyên gia khi vừa xuất hiện: tròn xanh dưới nến = MUA sớm (PP pocket pivot, BO phá nền, VCP, PB chỉnh về EMA21, R2 RSI(2), SQ squeeze, SP spring, 52W, S2, GC); tròn cam trên nến = BÁN/PHÂN PHỐI (PPh phiên phân phối, CH churning, CL climax, M50 thủng MA50, UT upthrust, OBV phân kỳ, FB phá nền thất bại, DX). Xác suất của từng mẫu xem ở Rà soát.",
+      params: {}, schema: [],
+      run(bars) { return window.Setups ? Setups.chartEvents(bars) : []; },
+    },
+    {
       id: 'robot1', name: 'Robot 1 — Giao cắt DEMA', short: 'R1', button: 'ROBOT 1',
       desc: 'Đường DEMA nhanh cắt lên DEMA chậm → MUA; cắt xuống → BÁN. DEMA phản ứng nhanh hơn EMA nên ít trễ.',
       params: { fast: 9, slow: 21 },
@@ -167,6 +173,7 @@
     },
     backtest,
     // trạng thái Robot T+ ở nến cuối: { buy, prev (nến trước cũng MUA), sell, rvol }
+    tplusConds,
     tplusLast(bars, p) {
       const n = bars.length; if (n < 40) return { buy: false, prev: false, sell: false, rvol: null };
       const T = tplusConds(bars, p); return { buy: T.buy(n - 1), prev: T.buy(n - 2), sell: T.sell(n - 1), rvol: T.rv(n - 1) };
