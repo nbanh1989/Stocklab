@@ -46,7 +46,7 @@ Toàn bộ mã nguồn là HTML/CSS/JavaScript thuần, chia thành các file nh
 - Định giá: P/E và P/B lịch sử kèm dải trung bình ±1σ/±2σ
 
 **6 robot tín hiệu** (hàng nút dưới thanh công cụ; chuột phải để chỉnh tham số)
-Robot T+ (MACD + SMA20 + nến tăng) · Robot 1 (giao cắt DEMA) · Robot 2 (phá đỉnh/đáy N phiên) · Phân kỳ MACD · Phân kỳ RSI · Cắt MA 20/50.
+Robot T+ (MACD 12/26/9 trên đường tín hiệu + giá trên SMA20 + nến tăng + khối lượng ≥ 0,85 lần TB 20 phiên; bán khi MACD dưới tín hiệu và thủng SMA20, kỷ luật T+2) · Robot 1 (giao cắt DEMA) · Robot 2 (phá đỉnh/đáy N phiên) · Phân kỳ MACD · Phân kỳ RSI · Cắt MA 20/50.
 
 **Phân tích mã** (bên dưới biểu đồ)
 - *Tổng quan kỹ thuật*: RSI, MACD, Stochastic, MFI, ATR, hệ thống MA, Pivot (Classic/Fibonacci), Bollinger, khuyến nghị tổng hợp 10 tiêu chí, trần/tham chiếu/sàn, khối ngoại, định giá.
@@ -151,7 +151,7 @@ Xếp theo điểm đồng thuận, lấy tối đa *Số mã tối đa* (Vốn 
 Mặc định có 2 tài khoản, mỗi tài khoản **1 tỷ đồng**:
 
 - **Tự giao dịch** — bạn đặt lệnh ảo (nút **Đặt lệnh ảo**, **Mua ảo** ở bảng quyết định / danh mục đề xuất, **Bán** ở từng vị thế), chọn kỳ hạn **T+ / NH / TH / DH** cho mỗi lệnh để so sánh. Có thể bật **Tự cắt lỗ** (giống lệnh điều kiện ở công ty chứng khoán).
-- **Robot tự động** — chia 4 ngăn vốn 25% (T+, NH, TH, DH). Sau mỗi phiên Robot chấm rổ mã, chọn mã đạt đủ quy tắc Danh mục đề xuất (ngăn T+ dùng tín hiệu Robot T+: MACD cắt lên, giá trên MA20, thanh khoản ≥ 20 tỷ), đặt **lệnh giới hạn cho phiên sau ở cận trên vùng mua** (không mua đuổi). Trong phiên: khớp lệnh, **cắt lỗ** khi giá chạm mức cắt lỗ (sau T+2). Cuối phiên: dời cắt lỗ theo ATR, bán khi Hội đồng hạ khuyến nghị (T+: tín hiệu bán T+ hoặc giữ quá 15 phiên). Giới hạn rủi ro: một mã tối đa 20% tài sản trên mọi ngăn, không mua lại mã vừa cắt lỗ trong 5 phiên. Chỉnh trong **Cài đặt Robot**.
+- **Robot tự động** — chia 4 ngăn vốn 25% (T+, NH, TH, DH). Sau mỗi phiên Robot chấm rổ mã, chọn mã đạt đủ quy tắc Danh mục đề xuất (ngăn T+ dùng tín hiệu Robot T+: MACD trên đường tín hiệu, giá trên MA20, nến tăng, khối lượng ≥ 0,85 lần TB 20 phiên, thanh khoản ≥ 20 tỷ), đặt **lệnh giới hạn cho phiên sau ở cận trên vùng mua** (không mua đuổi). Trong phiên: khớp lệnh, **cắt lỗ** khi giá chạm mức cắt lỗ (sau T+2). Cuối phiên: dời cắt lỗ theo ATR, bán khi Hội đồng hạ khuyến nghị (T+: tín hiệu bán T+ hoặc giữ quá 15 phiên). Giới hạn rủi ro: một mã tối đa 20% tài sản trên mọi ngăn, không mua lại mã vừa cắt lỗ trong 5 phiên. Chỉnh trong **Cài đặt Robot**.
 - **So sánh**: đường tài sản hai tài khoản và VN-Index; bảng lãi/lỗ (đã chốt + đang mở, sau phí thuế), số lệnh đóng, tỷ lệ thắng, lãi TB mỗi lệnh theo **T+ / NH / TH / DH** và tổng.
 
 Quy tắc mô phỏng: lô 100; phí mỗi chiều và thuế bán lấy từ Vốn & rủi ro (mặc định 0,15% và 0,1%); mua phiên D bán được từ phiên D+2; lệnh thị trường trong giờ khớp giá gần nhất, ngoài giờ thành ATO phiên sau; LO hết hiệu lực cuối phiên (kiểm tra lại bằng nến 5 phút sau lúc đặt); tiền bán dùng được ngay (giả định ứng trước, bỏ qua phí ứng); không mô phỏng độ sâu sổ lệnh và trượt giá. Robot chỉ chạy khi ứng dụng đang mở; mở lại sẽ **xử lý bù** các phiên đã qua, mỗi phiên chỉ dùng dữ liệu có đến phiên đó. **Đặt lại** tài khoản để bắt đầu lại (Robot có tuỳ chọn *chạy thử lùi 1/3/6 tháng* để xem cách nó hoạt động — không dùng để so sánh với tài khoản bắt đầu hôm nay). Khi đang dùng dữ liệu mẫu, tài khoản ảo tạm dừng.

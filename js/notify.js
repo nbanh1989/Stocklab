@@ -89,8 +89,7 @@
         const x = N.dec[p.sym];
         if (x && x.d) {
           if (p.hz === 'tplus') {
-            const c = x.bars.map((b) => b.close); const m = TA.macd(c, 12, 26, 9); const ma = TA.sma(c, 20); const i = c.length - 1;
-            if (m.macd[i] != null && ma[i] != null && m.macd[i] < m.signal[i] && c[i] < ma[i]) N.send(app, { title: `🔻 ${t} tín hiệu BÁN T+`, msg: `MACD dưới đường tín hiệu và giá ${P(px)} thủng MA20. ${sellTxt}.`, type: 'err', kind: 'hold', sym: p.sym, key: `${base}|tsell` });
+            if (Signals.tplusLast(x.bars).sell) N.send(app, { title: `🔻 ${t} tín hiệu BÁN T+`, msg: `MACD dưới đường tín hiệu và giá ${P(px)} thủng MA20. ${sellTxt}.`, type: 'err', kind: 'hold', sym: p.sym, key: `${base}|tsell` });
           } else {
             const h = x.d.horizons[p.hz];
             if (h && h.cls === 'down') N.send(app, { title: `🔻 ${t} Hội đồng hạ xuống ${h.action}`, msg: `Điểm ${h.score100}/100 (${p.qty ? U.pct(p.pnlPct, 1) : ''}). Cân nhắc ${h.action === 'BÁN' ? 'bán' : 'giảm tỷ trọng'}: ${sellTxt}.`, type: 'err', kind: 'hold', sym: p.sym, key: `${base}|sig|${h.action}` });

@@ -245,13 +245,8 @@
   P.maxDD = (series) => { let pk = -Infinity, dd = 0; for (const x of series) { pk = Math.max(pk, x); dd = Math.min(dd, x / pk - 1); } return dd * 100; };
 
   /* ============================ ROBOT ============================ */
-  function tplusSig(bars) {
-    const n = bars.length; if (n < 40) return { buy: false, prev: false, sell: false };
-    const c = bars.map((b) => b.close); const m = TA.macd(c, 12, 26, 9); const ma = TA.sma(c, 20);
-    const B = (i) => m.macd[i] != null && ma[i] != null && m.macd[i] > m.signal[i] && c[i] > ma[i] && c[i] > bars[i].open;
-    const S = (i) => m.macd[i] != null && ma[i] != null && m.macd[i] < m.signal[i] && c[i] < ma[i];
-    return { buy: B(n - 1), prev: B(n - 2), sell: S(n - 1) };
-  }
+  // điều kiện Robot T+ lấy từ signals.js (một nơi duy nhất để sửa)
+  const tplusSig = (bars) => Signals.tplusLast(bars);
   const upTo = (bars, day) => { let j = bars.length - 1; while (j >= 0 && MD.iso(bars[j].time) > day) j--; return j >= 0 ? bars.slice(0, j + 1) : []; };
   const barOn = (bars, day) => { for (let j = bars.length - 1; j >= 0; j--) { const d = MD.iso(bars[j].time); if (d === day) return bars[j]; if (d < day) return null; } return null; };
   const nextDay = (day) => { const D = TD.days; const i = D.indexOf(day); if (i >= 0 && i < D.length - 1) return D[i + 1]; const d = new Date(day + 'T00:00:00Z'); do { d.setUTCDate(d.getUTCDate() + 1); } while (d.getUTCDay() === 0 || d.getUTCDay() === 6); return d.toISOString().slice(0, 10); };
@@ -356,7 +351,7 @@
           const t = tplusSig(r.b); const h = r.d.horizons.short; if (!h || !t.buy || t.prev) continue;
           const val = MD.avgValue(r.b, 20); const c = r.b[r.b.length - 1].close;
           if (val < Screener.RULES.short.minValue || -h.plan.stopPct > 7 || (r.d.market.score != null && r.d.market.score < -30)) continue;
-          cands.push({ sym, score: h.score, limit: c * 1.01, stop: Math.max(h.plan.stop, c * 0.95), t1: h.plan.t1, t2: h.plan.t2, w: Math.max(10, Math.min(S.maxWeight, h.size ? h.size.rawWeight || 20 : 20)), why: `Tín hiệu mua T+ (MACD cắt lên, giá trên MA20) · NH ${h.score100}/100` });
+          cands.push({ sym, score: h.score, limit: c * 1.01, stop: Math.max(h.plan.stop, c * 0.95), t1: h.plan.t1, t2: h.plan.t2, w: Math.max(10, Math.min(S.maxWeight, h.size ? h.size.rawWeight || 20 : 20)), why: `Tín hiệu mua T+ (MACD trên tín hiệu, giá trên MA20, KL ${U.num(t.rvol || 0, 2)}× TB) · NH ${h.score100}/100` });
         } else {
           const h = r.d.horizons[hz]; if (!h) continue;
           const ck = Screener.check(hz, r.b, r.d, h); if (!ck.pass) continue;

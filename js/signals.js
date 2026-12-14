@@ -40,18 +40,37 @@
     return ev.filter((e) => e.i < bars.length).sort((x, y) => x.i - y.i);
   }
 
+  // Điều kiện Robot T+ (dùng chung cho biểu đồ, tài khoản Robot và cảnh báo)
+  //  MUA: MACD trên đường tín hiệu + giá đóng cửa trên SMA20 + nến tăng + khối lượng ≥ rvol × TB N phiên trước
+  //  BÁN: MACD dưới đường tín hiệu + giá đóng cửa dưới SMA20
+  const TPLUS_DEF = { fast: 12, slow: 26, signal: 9, ma: 20, rvol: 0.85, volLen: 20, minHold: 2 };
+  function tplusConds(bars, p0) {
+    const p = { ...TPLUS_DEF, ...(p0 || {}) };
+    const { o, c, v } = col(bars); const m = TA.macd(c, p.fast, p.slow, p.signal); const ma = TA.sma(c, p.ma); const va = TA.sma(v, p.volLen);
+    const rv = (i) => (i > 0 && va[i - 1] ? v[i] / va[i - 1] : null);
+    const ok = (i) => m.macd[i] != null && m.signal[i] != null && ma[i] != null;
+    return {
+      rv,
+      buy: (i) => ok(i) && m.macd[i] > m.signal[i] && c[i] > ma[i] && c[i] > o[i] && (!(p.rvol > 0) || (rv(i) != null && rv(i) >= p.rvol)),
+      sell: (i) => ok(i) && m.macd[i] < m.signal[i] && c[i] < ma[i],
+    };
+  }
+
   const STRATEGIES = [
     {
       id: 'tplus', name: 'Robot T+', short: 'T+', button: 'Robot T+',
-      desc: 'MACD (12,26,9) cắt lên đường tín hiệu + giá trên SMA20 + nến tăng → MUA. MACD dưới tín hiệu và giá thủng SMA20 → BÁN.',
-      params: { fast: 12, slow: 26, signal: 9, ma: 20 },
-      schema: [{ k: 'fast', label: 'MACD nhanh' }, { k: 'slow', label: 'MACD chậm' }, { k: 'signal', label: 'Đường tín hiệu' }, { k: 'ma', label: 'Kỳ SMA' }],
+      desc: 'Lướt sóng T+ theo xu hướng: MUA khi MACD (12,26,9) nằm trên đường tín hiệu, giá đóng cửa trên SMA20, nến tăng và khối lượng ≥ 0,85 lần trung bình 20 phiên trước (RVOL ≥ 0,85). BÁN khi MACD dưới đường tín hiệu và giá thủng SMA20. Kỷ luật T+2: tín hiệu bán xuất hiện trước khi hàng về thì bán ngay phiên hàng về (T+2).',
+      params: { ...TPLUS_DEF },
+      schema: [{ k: 'fast', label: 'MACD nhanh' }, { k: 'slow', label: 'MACD chậm' }, { k: 'signal', label: 'Đường tín hiệu' }, { k: 'ma', label: 'Kỳ SMA' },
+        { k: 'rvol', label: 'Khối lượng tối thiểu (× TB)', step: 0.05 }, { k: 'volLen', label: 'Số phiên TB khối lượng' }, { k: 'minHold', label: 'Giữ tối thiểu (phiên, T+2)' }],
       run(bars, p) {
-        const { o, c } = col(bars); const m = TA.macd(c, p.fast, p.slow, p.signal); const ma = TA.sma(c, p.ma);
-        return stateMachine(bars.length,
-          (i) => m.macd[i] != null && ma[i] != null && m.macd[i] > m.signal[i] && c[i] > ma[i] && c[i] > o[i],
-          (i) => m.macd[i] != null && ma[i] != null && m.macd[i] < m.signal[i] && c[i] < ma[i],
-          'MUA (T+)', 'BÁN (T+)');
+        const T = tplusConds(bars, p); const hold = p.minHold ?? 2; const ev = []; let pos = -1, want = false;
+        for (let i = 1; i < bars.length; i++) {
+          if (pos < 0) { if (T.buy(i)) { ev.push({ i, type: 'buy', label: 'MUA (T+)' }); pos = i; want = false; } continue; }
+          if (T.sell(i)) want = true;
+          if (want && i - pos >= hold) { ev.push({ i, type: 'sell', label: 'BÁN (T+)' }); pos = -1; want = false; }
+        }
+        return ev;
       },
     },
     {
@@ -147,5 +166,10 @@
       try { return s.run(bars, { ...s.params, ...(params || {}) }); } catch (e) { console.error('Signal', id, e); return []; }
     },
     backtest,
+    // trạng thái Robot T+ ở nến cuối: { buy, prev (nến trước cũng MUA), sell, rvol }
+    tplusLast(bars, p) {
+      const n = bars.length; if (n < 40) return { buy: false, prev: false, sell: false, rvol: null };
+      const T = tplusConds(bars, p); return { buy: T.buy(n - 1), prev: T.buy(n - 2), sell: T.sell(n - 1), rvol: T.rv(n - 1) };
+    },
   };
 })();
