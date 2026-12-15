@@ -146,6 +146,17 @@ Hội đồng chấm cả rổ (VN30 + danh mục theo dõi · VN30 · VN100 · 
 
 Xếp theo điểm đồng thuận, lấy tối đa *Số mã tối đa* (Vốn & rủi ro), tỷ trọng theo rủi ro, tổng ≤ 100%, còn lại giữ tiền. Có danh sách **Gần đạt** (trượt 1–2 quy tắc, ghi rõ trượt gì) và nút **Mua ảo** trên từng mã. Sửa ngưỡng trong bảng `RULES` đầu file `js/screener.js`.
 
+**Danh mục Lướt T+** (tab đầu tiên, 2–15 phiên) — mã phải đạt tất cả:
+1. Robot T+ vừa cho MUA (hôm nay hoặc phiên trước): MACD (12,26,9) trên đường tín hiệu, giá đóng cửa trên MA20, nến tăng, khối lượng ≥ 0,85 lần trung bình 20 phiên;
+2. Hội đồng ngắn hạn không khuyến nghị BÁN; 3. thị trường chung ≥ −30; 4. thanh khoản ≥ 20 tỷ/phiên;
+5. giá cách MA20 ≤ 6% (không mua đuổi); 6. trong phiên chưa tăng quá 5% (tránh mua sát trần);
+7. không có cảnh báo bán/phân phối trên mã, VN-Index dưới ngưỡng phiên phân phối;
+8. tín hiệu T+ đã kiểm định có lợi thế trên dữ liệu VN và xác suất chạm MT1 trước cắt lỗ ≥ 50% (mã từng phản ứng kém với T+ bị loại).
+
+Kế hoạch T+: mua quanh giá hiện tại ±1%, cắt lỗ min(1,5 ATR, 7%), MT1 = 1,5R, MT2 = 3R (đúng cách đo xác suất ở 2h), bán khi có tín hiệu BÁN T+ hoặc giữ quá 15 phiên; hàng về T+2. Xếp theo xác suất thắng. Robot ngăn T+ dùng đúng bộ quy tắc này (`Screener.tplusCheck`). Sửa ở `RULES.tplus`.
+
+**Rà soát theo thời gian thực**: trong giờ giao dịch (8:55–15:05), khi app đang mở, danh mục tự lọc lại mỗi 5 phút trên giá đang khớp (chọn 3/5/10/15 phút hoặc Tắt ở ô *Tự lọc lại trong phiên*), gắn nhãn "⏳ tạm tính", và **báo ngay** (trong app, thông báo điện thoại, Telegram/ntfy nếu đã cài) khi có mã **mới** đạt đủ quy tắc, kèm vùng mua, cắt lỗ, MT1, xác suất. Ngoài giờ, app tự lọc lại một lần sau khi phiên đóng cửa để có danh mục chính thức cho phiên sau. Danh mục theo dõi trên điện thoại có thêm nhãn **T+ M / T+ B** (Robot T+ vừa cho mua / đang báo bán).
+
 ## 2e. Tài khoản ảo & Robot (tab **Tài khoản ảo**)
 
 Mặc định có 2 tài khoản, mỗi tài khoản **1 tỷ đồng**:

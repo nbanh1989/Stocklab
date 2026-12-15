@@ -2,15 +2,21 @@
  * DANH MỤC ĐỀ XUẤT MUA THEO KỲ HẠN (Ngắn · Trung · Dài hạn)
  * ---------------------------------------------------------------------
  * Bước 1: Hội đồng Agent chấm từng mã trong rổ (VN30, VN100, danh mục theo dõi).
+ *         Riêng T+ (lướt sóng 2–15 phiên): xét tín hiệu Robot T+ (MACD & SMA20, RVOL) vừa xuất hiện.
  * Bước 2: Lọc qua bộ quy tắc của từng kỳ hạn (bảng RULES — sửa ngưỡng ở đây).
  *         Mã chỉ vào danh mục khi ĐẠT TẤT CẢ quy tắc.
  * Bước 3: Xếp theo điểm đồng thuận, lấy tối đa N mã (cài đặt "Số mã tối đa"),
  *         tỷ trọng theo rủi ro (vốn × %rủi ro ÷ khoảng cắt lỗ), tổng ≤ 100%, phần còn lại giữ tiền.
- * Danh mục tính trên giá đóng cửa phiên gần nhất, dùng cho phiên kế tiếp.
+ * Danh mục tính trên giá đóng cửa phiên gần nhất, dùng cho phiên kế tiếp. Trong giờ giao dịch app tự
+ * lọc lại mỗi vài phút trên giá đang khớp (nhãn "tạm tính") và báo khi có mã mới đạt (PicksUI.auto).
  * Robot đầu tư tự động (paper.js) dùng chính bộ quy tắc này để chọn mã.
  * ===================================================================== */
 (function () {
   const RULES = {
+    // T+: fresh = tín hiệu mua T+ xuất hiện trong bao nhiêu phiên gần nhất; maxExt: giá cách MA20 tối đa (%);
+    // maxDay: tăng tối đa trong phiên (%) — tránh mua sát trần; cắt lỗ = min(1,5 ATR, 7%), MT1 = 1,5R, MT2 = 3R
+    // (đúng cách đo xác suất thắng của mẫu hình T+ trong setups.js)
+    tplus: { minValue: 20e9, fresh: 2, maxExt: 6, maxDay: 5, minMarket: -30, stopAtr: 1.5, maxStop: 7, R1: 1.5, R2: 3 },
     // minValue: giá trị giao dịch bình quân 20 phiên (đồng); minAgreePct: % agent cùng chiều;
     // minRR: lời/lỗ tối thiểu đến MT1; maxStopPct: cắt lỗ tối đa; maxRun5: tăng tối đa 5 phiên (chống mua đuổi);
     // trend: giá phải trên đường này; minMarket: điểm thị trường chung tối thiểu; minHist: số lệnh lịch sử tối thiểu để xét
@@ -19,6 +25,8 @@
     long: { minValue: 5e9, minAgreePct: 50, minRR: 2.0, maxStopPct: 18, maxRun5: 20, trend: 'sma200', trendLabel: 'MA200', minMarket: -50, minHist: 3, minValue2: 0 },
   };
   const SCOPES = { VN30: 'VN30', VN30W: 'VN30 + danh mục theo dõi', VN100: 'VN100', WATCH: 'Danh mục theo dõi' };
+  const HZT = { key: 'tplus', label: 'Lướt T+', abbr: 'T+', color: '#f472b6', range: '2–15 phiên' };
+  const hzInfo = (k) => (k === 'tplus' ? HZT : Agents.HORIZONS[k]);
   const fmtBn = (v) => (v >= 1e9 ? U.num(v / 1e9, v >= 1e10 ? 0 : 1) + ' tỷ' : U.num(v / 1e6, 0) + ' tr');
 
   // Kiểm tra 1 mã ở 1 kỳ hạn. bars: nến ngày; d: kết quả Agents.decide; h: d.horizons[k]
@@ -60,11 +68,71 @@
     return { checks: C, pass: failed.length === 0, failed: failed.map((x) => x.id), val, run5 };
   }
 
+  // ---------- T+ ----------
+  // Kế hoạch T+ giống hệt cách kiểm định tín hiệu T+ (setups.js): vào giá hiện tại, cắt lỗ min(1,5 ATR, 7%), MT1 1,5R, MT2 3R
+  function tplusPlan(c, atr) {
+    const R = RULES.tplus; const risk = Math.max(c * 0.01, Math.min((atr || c * 0.02) * R.stopAtr, c * R.maxStop / 100));
+    const stop = MD.round(c - risk, 'HOSE', 'down'), t1 = MD.round(c + R.R1 * risk, 'HOSE', 'up'), t2 = MD.round(c + R.R2 * risk, 'HOSE', 'up');
+    return { buyLow: MD.round(c * 0.99, 'HOSE', 'down'), buyHigh: MD.round(c * 1.01, 'HOSE', 'down'), entry: c, stop, t1, t2, rr: (t1 - c) / Math.max(1, c - stop),
+      stopPct: (stop / c - 1) * 100, t1Pct: (t1 / c - 1) * 100, t2Pct: (t2 / c - 1) * 100 };
+  }
+  // Tín hiệu T+ mới: lần MUA gần nhất của Robot T+ nằm trong `fresh` phiên cuối và điều kiện mua vẫn còn
+  function tplusFresh(bars) {
+    const n = bars.length; const R = RULES.tplus; if (n < 40) return { fresh: false, ago: null, rvol: null, sell: false };
+    const T = Signals.tplusConds(bars); const now = T.buy(n - 1);
+    // lần gần nhất Robot T+ chuyển sang MUA (sự kiện cuối cùng phải là MUA)
+    const ev = Signals.run('tplus', bars.slice(-260)); const off = n - Math.min(n, 260); const le = ev[ev.length - 1];
+    const last = le && le.type === 'buy' ? le.i + off : null;
+    const ago = last == null ? null : n - 1 - last;
+    return { fresh: now && ago != null && ago < R.fresh, now, ago, rvol: T.rv(n - 1), sell: T.sell(n - 1) };
+  }
+  // Kiểm tra quy tắc T+. d: Agents.decide; g: Setups.gate; app: để đọc cấu hình cổng xác suất cao
+  function tplusCheck(bars, d, g, app, sym) {
+    const R = RULES.tplus; const n = bars.length; const c = bars[n - 1].close; const pv = bars[n - 2] || bars[n - 1];
+    const h = d.horizons.short; const f = tplusFresh(bars);
+    const ma = TA.sma(bars.map((b) => b.close), 20)[n - 1]; const ext = ma ? (c / ma - 1) * 100 : null; const dayPct = (c / pv.close - 1) * 100;
+    const val = MD.avgValue(bars, 20); const plan = tplusPlan(c, d.atr);
+    const C0 = window.Setups ? Setups.cfg(app || window.App) : { on: false };
+    const st = U.store.get('setupStats', null);
+    const e = C0.on && g ? Setups.evidence('tplus', g.mkt, st, C0.minN) : null;
+    const per = st && st.per && st.per[sym] ? st.per[sym].tplus : null;
+    const symBad = !!(per && e && per.n >= 10 && e.base != null && per.win < e.base - 10);
+    const prob = per && per.n >= 10 ? per.win : e ? e.win : null;
+    const C = []; const add = (id, label, ok, txt, na) => C.push({ id, label, ok: !!ok, txt, na: !!na });
+    add('sig', 'Tín hiệu MUA T+ mới (MACD trên tín hiệu, giá trên MA20, nến tăng, KL ≥ 0,85× TB)', f.fresh,
+      f.fresh ? `${f.ago ? 'phiên trước' : 'hôm nay'} · KL ${U.num(f.rvol || 0, 2)}× TB` : f.sell ? 'đang có tín hiệu BÁN T+' : f.now ? `tín hiệu đã ${f.ago} phiên (muộn)` : 'chưa có tín hiệu');
+    add('council', 'Hội đồng NH không khuyến nghị BÁN', h && h.cls !== 'down', h ? `${h.action} · ${h.score100}/100` : '—');
+    add('market', 'Thị trường chung không xấu', d.market.score == null || d.market.score >= R.minMarket, d.market.score == null ? 'chưa có' : `điểm ${Math.round(d.market.score)}`);
+    add('liq', `Thanh khoản ≥ ${fmtBn(R.minValue)}/phiên`, val >= R.minValue, `${fmtBn(val)}/phiên`);
+    add('ext', `Giá cách MA20 ≤ ${R.maxExt}% (không mua đuổi)`, ext != null && ext <= R.maxExt, ext == null ? '—' : `${U.pct(ext, 1)} so với MA20`);
+    add('ceil', `Chưa sát trần (tăng < ${R.maxDay}% trong phiên)`, dayPct < R.maxDay, U.pct(dayPct, 1));
+    if (C0.on) {
+      add('dist', 'Không có cảnh báo bán/phân phối (mã và VN-Index)', g && !g.distWarn.length && !(g.mktDist != null && g.mktDist >= C0.maxMktDist),
+        !g ? '—' : g.distWarn.length ? g.distWarn.map((a) => a.s.abbr).join(', ') : g.mktDist != null && g.mktDist >= C0.maxMktDist ? `VN-Index ${g.mktDist} phiên phân phối` : 'không có');
+      const need = Setups.winNeed(C0, 'short');
+      add('hc', `Tín hiệu T+ đã kiểm định có lợi thế, xác suất chạm MT1 ≥ ${need}%`, !!(e && e.edgeOk && e.win >= need && !symBad),
+        !st ? 'chưa kiểm định mẫu hình' : !e ? 'chưa có số liệu' : `thắng ${U.num(e.win, 0)}% (${e.n} lần, ${e.regime}; ngẫu nhiên ${U.num(e.base, 0)}%)${per ? ` · mã này ${U.num(per.win, 0)}%/${per.n} lần` : ''}${e.edgeOk ? '' : ' · chưa có lợi thế'}${symBad ? ' · mã này phản ứng kém' : ''}`);
+    }
+    const failed = C.filter((x) => !x.ok && !x.na);
+    const risk = d.risk || Agents.DEFAULT_RISK; const mF = h && h.size ? h.size.mF : 0.75;
+    const weight = Math.min(risk.maxWeight, (risk.riskPct / Math.max(0.5, -plan.stopPct)) * 100) * mF;
+    return { checks: C, pass: failed.length === 0, failed: failed.map((x) => x.id), val, plan, fresh: f, prob, probN: per && per.n >= 10 ? per.n : e ? e.n : null, weight };
+  }
+
   // Tóm tắt 1 mã cho bảng (gọn để lưu)
   function row(sym, bars, d, g, fa) {
     const n = bars.length; const b = bars[n - 1]; const pv = bars[n - 2] || b;
     const out = { sym, price: b.close, pct: (b.close / pv.close - 1) * 100, day: MD.iso(b.time), hz: {},
       fa: fa ? { grade: fa.grade, score: fa.score, th: fa.th.pass, dh: fa.dh.pass, cs: `${fa.styles.canslim.ok}/${fa.styles.canslim.n}`, bf: `${fa.styles.buffett.ok}/${fa.styles.buffett.n}` } : null };
+    if (d.horizons.short) {
+      const t = tplusCheck(bars, d, g, window.App, sym); const h = d.horizons.short;
+      out.hz.tplus = {
+        hc: t.prob != null ? { pass: t.pass, p: t.prob, n: t.probN, setup: 'T+' } : null,
+        score: h.score, score100: h.score100, action: t.fresh.fresh ? 'MUA T+' : t.fresh.sell ? 'BÁN T+' : '—', cls: t.fresh.fresh ? 'up' : t.fresh.sell ? 'down' : 'ref',
+        agree: h.agree, voters: h.voters, plan: t.plan, weight: t.weight, rvol: t.fresh.rvol, ago: t.fresh.ago,
+        bt: null, checks: t.checks, pass: t.pass, failed: t.failed, val: t.val,
+      };
+    }
     for (const [k, h] of Object.entries(d.horizons)) {
       const ck = check(k, bars, d, h, g, fa || null);
       const gx = g && g.horizons[k];
@@ -85,7 +153,10 @@
   function build(rows, risk) {
     const H = {};
     for (const k of Object.keys(RULES)) {
-      const ok = rows.filter((r) => r.hz[k] && r.hz[k].pass).sort((a, b) => b.hz[k].score - a.hz[k].score || b.hz[k].plan.rr - a.hz[k].plan.rr);
+      const prob = (r) => (r.hz[k].hc && r.hz[k].hc.p != null ? r.hz[k].hc.p : -1);
+      const ok = rows.filter((r) => r.hz[k] && r.hz[k].pass).sort(k === 'tplus'
+        ? (a, b) => prob(b) - prob(a) || (b.hz[k].rvol || 0) - (a.hz[k].rvol || 0)
+        : (a, b) => b.hz[k].score - a.hz[k].score || b.hz[k].plan.rr - a.hz[k].plan.rr);
       const picks = ok.slice(0, risk.maxPositions || 8).map((r) => ({ sym: r.sym, w: Math.max(r.hz[k].weight, 0) }));
       const sum = picks.reduce((a, p) => a + p.w, 0); const f = sum > 100 ? 100 / sum : 1;
       picks.forEach((p) => { p.w *= f; const r = rows.find((x) => x.sym === p.sym); const px = r.hz[k].plan.entry || r.price; p.odd = Math.floor((risk.capital * p.w / 100) / px); p.shares = Math.floor(p.odd / 100) * 100; p.value = p.shares * px; });
@@ -133,7 +204,10 @@
 
   /* ============================ GIAO DIỆN ============================ */
   const UI = {};
-  const hzOf = (k) => Agents.HORIZONS[k];
+  const hzOf = hzInfo;
+  const AUTO_DEF = { on: true, min: 5 };
+  UI.autoCfg = () => ({ ...AUTO_DEF, ...(U.store.get('picksAuto', {}) || {}) });
+  const hhmm = (t) => { const d = new Date(t + 7 * 3600e3); return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`; };
   UI.get = () => U.store.get('picks', null);
   UI.stale = (res) => !res || (TD.lastClosed() && res.day < TD.lastClosed()) || Date.now() - res.at > 12 * 3600e3;
 
@@ -146,16 +220,26 @@
       <div class="toolbar-line">
         <select class="input sm" data-pk-scope>${Object.entries(SCOPES).map(([v, l]) => `<option value="${v}" ${scope === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <button class="btn sm primary" data-pk="run" ${st.running ? 'disabled' : ''}>${U.icon('refresh', 13)} ${st.running ? 'Đang lọc…' : 'Lọc lại'}</button>
-        ${res ? `<span class="muted small">Giá đóng cửa ${U.esc(res.day.split('-').reverse().join('/'))} · ${res.rows.length}/${res.n} mã · dùng cho phiên ${U.esc(res.forSession.split('-').reverse().join('/'))}</span>` : ''}
-        ${res && res.tentative ? '<span class="tag ref">⏳ tạm tính trong phiên</span>' : ''}
+        ${res ? (res.tentative
+          ? `<span class="muted small">Giá lúc ${hhmm(res.at)} hôm nay · ${res.rows.length}/${res.n} mã</span><span class="tag ref">⏳ tạm tính trong phiên</span>`
+          : `<span class="muted small">Giá đóng cửa ${U.esc(res.day.split('-').reverse().join('/'))} · ${res.rows.length}/${res.n} mã · dùng cho phiên ${U.esc(res.forSession.split('-').reverse().join('/'))}</span>`) : ''}
+        <label class="muted small pk-auto">Tự lọc lại trong phiên <select class="input sm" data-pk-auto>${[[0, 'Tắt'], [3, '3 phút'], [5, '5 phút'], [10, '10 phút'], [15, '15 phút']].map(([v, l]) => `<option value="${v}" ${(UI.autoCfg().on ? UI.autoCfg().min : 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${res && res.demo ? '<span class="tag ref">dữ liệu mẫu</span>' : ''}
       </div>${prog}`;
-    if (!res) return head + '<div class="empty">Bấm <b>Lọc lại</b> để Hội đồng Agent chấm cả rổ và lập danh mục đề xuất mua cho 3 kỳ hạn.<br><small>VN30 + danh mục theo dõi mất khoảng 20–60 giây.</small></div>';
+    if (!res || !res.horizons[k]) return head + '<div class="empty">Bấm <b>Lọc lại</b> để Hội đồng Agent chấm cả rổ và lập danh mục đề xuất mua cho T+ và 3 kỳ hạn.<br><small>VN30 + danh mục theo dõi mất khoảng 20–60 giây.</small></div>';
     if (res.demo) return head + '<div class="note"><b class="ref">Đang dùng dữ liệu mẫu</b>: danh mục đề xuất bị khoá (giá không có thật).</div>';
     const H = res.horizons[k]; const R = RULES[k]; const hz = hzOf(k);
     const byS = Object.fromEntries(res.rows.map((r) => [r.sym, r]));
-    const tabs = `<div class="seg pk-tabs">${Object.keys(RULES).map((x) => `<button data-pk-hz="${x}" class="${x === k ? 'on' : ''}" style="${x === k ? `--hc:${hzOf(x).color}` : ''}">${hzOf(x).label} <b>${res.horizons[x].picks.length}</b></button>`).join('')}</div>`;
-    const rules = `<details class="pk-rules"><summary>${U.icon('filter', 13)} Quy tắc sàng lọc ${hz.label} (mã phải đạt tất cả)</summary><ol>
+    const tabs = `<div class="seg pk-tabs">${Object.keys(RULES).filter((x) => res.horizons[x]).map((x) => `<button data-pk-hz="${x}" class="${x === k ? 'on' : ''}" style="${x === k ? `--hc:${hzOf(x).color}` : ''}">${compact ? hzOf(x).abbr : hzOf(x).label} <b>${res.horizons[x].picks.length}</b></button>`).join('')}</div>`;
+    const C0 = Setups.cfg(app); const T = RULES.tplus;
+    const rules = k === 'tplus' ? `<details class="pk-rules"><summary>${U.icon('filter', 13)} Quy tắc sàng lọc T+ (mã phải đạt tất cả)</summary><ol>
+      <li>Robot T+ vừa cho <b>MUA</b> (hôm nay hoặc phiên trước): MACD (12,26,9) trên đường tín hiệu, giá đóng cửa trên MA20, nến tăng, khối lượng ≥ 0,85 lần trung bình 20 phiên</li>
+      <li>Hội đồng Agent ngắn hạn không khuyến nghị BÁN</li><li>Thị trường chung không xấu (điểm ≥ ${T.minMarket})</li>
+      <li>Thanh khoản bình quân 20 phiên ≥ ${fmtBn(T.minValue)}</li><li>Giá cách MA20 không quá ${T.maxExt}% (không mua đuổi)</li><li>Trong phiên chưa tăng quá ${T.maxDay}% (tránh mua sát trần)</li>
+      ${C0.on ? `<li>Không có cảnh báo bán/phân phối trên mã; VN-Index &lt; ${C0.maxMktDist} phiên phân phối/25</li>
+      <li><b>Xác suất cao:</b> tín hiệu T+ đã kiểm định có lợi thế trên dữ liệu VN (hơn vào lệnh ngẫu nhiên) và xác suất chạm MT1 trước cắt lỗ ≥ ${Setups.winNeed(C0, 'short')}%; mã từng phản ứng kém với T+ bị loại</li>` : ''}</ol>
+      <div class="muted small">Kế hoạch: mua quanh giá hiện tại (±1%), cắt lỗ min(1,5 ATR, 7%), MT1 = 1,5 lần khoảng cắt lỗ, MT2 = 3 lần; hàng về T+2 mới bán được, bán khi có tín hiệu BÁN T+ hoặc giữ quá 15 phiên. Sửa ngưỡng ở <code>js/screener.js</code> (RULES.tplus).</div></details>`
+      : `<details class="pk-rules"><summary>${U.icon('filter', 13)} Quy tắc sàng lọc ${hz.label} (mã phải đạt tất cả)</summary><ol>
       <li>Hội đồng Agent ${hz.abbr} cho <b>MUA</b> hoặc <b>MUA MẠNH</b> (điểm ≥ ${Math.round((Agents.params(k, Optimizer.get()).entry + 100) / 2)}/100)</li>
       <li>Ít nhất ${R.minAgreePct}% agent cùng chiều tăng</li><li>Thị trường chung không xấu (điểm ≥ ${R.minMarket})</li>
       <li>Thanh khoản bình quân 20 phiên ≥ ${fmtBn(R.minValue)}</li><li>Giá đóng cửa trên ${R.trendLabel}</li>
@@ -169,25 +253,26 @@
       <div class="muted small">Sửa ngưỡng trong <code>js/screener.js</code> (bảng RULES).</div></details>`;
     const cap = res.risk.capital;
     const alloc = H.picks.length ? `<div class="alloc-bar">${H.picks.map((p, i) => `<i style="width:${p.w}%;background:hsl(${(i * 47 + (k === 'short' ? 190 : k === 'medium' ? 35 : 260)) % 360} 70% 55%)" title="${p.sym} ${U.num(p.w, 1)}%">${p.w >= 6 ? p.sym : ''}</i>`).join('')}<i class="cash" style="width:${H.cash}%">${H.cash >= 10 ? 'Tiền ' + U.num(H.cash, 0) + '%' : ''}</i></div>` : '';
+    const pc = (x) => (x.hc.p >= Setups.winNeed(Setups.cfg(app), k === 'tplus' ? 'short' : k) ? 'up' : 'down'); // xanh khi đạt ngưỡng xác suất
     const bt = (x) => (x.bt && x.bt.n ? `${U.num(x.bt.win, 0)}% · ${U.pct(x.bt.exp, 1)}` : '—');
     const list = H.picks.length ? (compact
       ? H.picks.map((p, i) => { const r = byS[p.sym], x = r.hz[k], pl = x.plan; return `
         <div class="pk-card" data-open="${p.sym}">
-          <div class="pk-c1"><b>${i + 1}. ${p.sym}</b><span class="pill up">${x.action} ${x.score100}</span><span class="${U.cls(r.pct)}">${U.price(r.price, p.sym)} ${U.pct(r.pct)}</span></div>
+          <div class="pk-c1"><b>${i + 1}. ${p.sym}</b><span class="pill up">${k === 'tplus' ? `MUA T+ · ${x.ago ? 'phiên trước' : 'hôm nay'}` : `${x.action} ${x.score100}`}</span><span class="${U.cls(r.pct)}">${U.price(r.price, p.sym)} ${U.pct(r.pct)}</span></div>
           <div class="pk-c2"><div>Vùng mua<b>${U.price(pl.buyLow)}–${U.price(pl.buyHigh)}</b></div><div>Cắt lỗ<b class="down">${U.price(pl.stop)}</b></div><div>MT1<b class="up">${U.price(pl.t1)}</b></div></div>
-          <div class="pk-c3"><span>Tỷ trọng <b>${U.num(p.w, 1)}%</b> · ${p.shares ? U.num(p.shares, 0) + ' cp' : 'lô lẻ ' + U.num(p.odd, 0) + ' cp'}</span><span class="muted">R:R ${U.num(pl.rr, 1)}${x.hc && x.hc.p != null ? ` · XS thắng <b class="up">${U.num(x.hc.p, 0)}%</b> (${U.esc(x.hc.setup || '')})` : ''}${r.fa ? ` · cơ bản <b>${r.fa.grade}</b>` : ''}</span>
+          <div class="pk-c3"><span>Tỷ trọng <b>${U.num(p.w, 1)}%</b> · ${p.shares ? U.num(p.shares, 0) + ' cp' : 'lô lẻ ' + U.num(p.odd, 0) + ' cp'}</span><span class="muted">R:R ${U.num(pl.rr, 1)}${k === 'tplus' && x.rvol ? ` · KL ${U.num(x.rvol, 1)}×` : ''}${x.hc && x.hc.p != null ? ` · XS thắng <b class="${pc(x)}">${U.num(x.hc.p, 0)}%</b> (${U.esc(x.hc.setup || '')})` : ''}${r.fa ? ` · cơ bản <b>${r.fa.grade}</b>` : ''}</span>
           <button class="btn xs primary" data-pk-buy="${p.sym}|${k}">Mua ảo</button></div></div>`; }).join('')
       : `<div class="scroll"><table class="tbl pk"><thead><tr><th>#</th><th>Mã</th><th>Điểm</th><th>Giá</th><th>Vùng mua</th><th>Cắt lỗ</th><th>MT1</th><th>MT2</th><th>R:R</th><th title="Xác suất chạm MT1 trước cắt lỗ của mẫu hình tốt nhất đang có (đo trên dữ liệu VN)">XS thắng</th><th title="Điểm cơ bản theo bộ lọc chuyên gia (A tốt nhất); TH: số tiêu chí CAN SLIM đạt; DH: số tiêu chí Buffett đạt">Cơ bản</th><th>Tỷ trọng</th><th>Số CP*</th><th title="Kiểm định quá khứ của hệ thống trên mã: tỷ lệ thắng · kỳ vọng mỗi lệnh">Lịch sử</th><th></th></tr></thead><tbody>
         ${H.picks.map((p, i) => { const r = byS[p.sym], x = r.hz[k], pl = x.plan; return `<tr data-open="${p.sym}">
-          <td>${i + 1}</td><td><b>${p.sym}</b></td><td><span class="pill up">${x.action === 'MUA MẠNH' ? 'M+' : 'M'} ${x.score100}</span></td>
+          <td>${i + 1}</td><td><b>${p.sym}</b></td><td><span class="pill up">${k === 'tplus' ? `T+ ${x.ago ? 'hôm qua' : 'hôm nay'}${x.rvol ? ` · KL ${U.num(x.rvol, 1)}×` : ''}` : `${x.action === 'MUA MẠNH' ? 'M+' : 'M'} ${x.score100}`}</span></td>
           <td class="${U.cls(r.pct)}">${U.price(r.price, p.sym)}<small> ${U.pct(r.pct)}</small></td><td>${U.price(pl.buyLow)}–${U.price(pl.buyHigh)}</td>
-          <td class="down">${U.price(pl.stop)}<small> ${U.pct(pl.stopPct, 1)}</small></td><td class="up">${U.price(pl.t1)}</td><td class="up">${U.price(pl.t2)}</td><td>${U.num(pl.rr, 1)}</td><td>${x.hc && x.hc.p != null ? `<b class="up">${U.num(x.hc.p, 0)}%</b><small> ${U.esc(x.hc.setup || '')}</small>` : '—'}</td><td>${r.fa ? `<b>${r.fa.grade}</b><small> ${k === 'medium' ? 'CS ' + r.fa.cs : k === 'long' ? 'BF ' + r.fa.bf : r.fa.score ?? ''}</small>` : '—'}</td>
+          <td class="down">${U.price(pl.stop)}<small> ${U.pct(pl.stopPct, 1)}</small></td><td class="up">${U.price(pl.t1)}</td><td class="up">${U.price(pl.t2)}</td><td>${U.num(pl.rr, 1)}</td><td>${x.hc && x.hc.p != null ? `<b class="${pc(x)}">${U.num(x.hc.p, 0)}%</b><small> ${U.esc(x.hc.setup || '')}</small>` : '—'}</td><td>${r.fa ? `<b>${r.fa.grade}</b><small> ${k === 'medium' ? 'CS ' + r.fa.cs : k === 'long' ? 'BF ' + r.fa.bf : r.fa.score ?? ''}</small>` : '—'}</td>
           <td><b>${U.num(p.w, 1)}%</b></td><td>${p.shares ? U.num(p.shares, 0) : `<span class="muted" title="Vốn nhỏ so với giá: mua lô lẻ hoặc tăng vốn">lẻ ${U.num(p.odd, 0)}</span>`}</td><td>${bt(x)}</td>
           <td><button class="btn xs primary" data-pk-buy="${p.sym}|${k}">Mua ảo</button></td></tr>`; }).join('')}</tbody></table></div>`)
-      : `<div class="empty">Hôm nay không có mã nào đạt đủ quy tắc ${hz.label}. Giữ tiền cũng là một quyết định — không mua cho bằng được.</div>`;
+      : `<div class="empty">${res.tentative ? 'Lúc này' : 'Hôm nay'} không có mã nào đạt đủ quy tắc ${hz.label}.${k === 'tplus' ? ' Mã có tín hiệu T+ nhưng trượt 1–2 quy tắc nằm ở mục <b>Gần đạt</b> bên dưới.' : ''} Giữ tiền cũng là một quyết định — không mua cho bằng được.</div>`;
     const noStats = Setups.cfg(app).on && !U.store.get('setupStats', null);
-    const near = H.near.length ? `<details class="pk-near"><summary>Gần đạt (${H.near.length}) — Hội đồng cho MUA nhưng trượt 1–2 quy tắc</summary>
-      ${H.near.map((s) => { const x = byS[s].hz[k]; return `<div class="pk-nr" data-open="${s}"><b>${s}</b> <span class="pill up">${x.score100}</span> <span class="down small">${x.checks.filter((c) => !c.ok && !c.na).map((c) => `✗ ${U.esc(c.label)} (${U.esc(c.txt)})`).join(' · ')}</span></div>`; }).join('')}</details>` : '';
+    const near = H.near.length ? `<details class="pk-near"><summary>Gần đạt (${H.near.length}) — ${k === 'tplus' ? 'có tín hiệu MUA T+' : 'Hội đồng cho MUA'} nhưng trượt 1–2 quy tắc</summary>
+      ${H.near.map((s) => { const x = byS[s].hz[k]; return `<div class="pk-nr" data-open="${s}"><b>${s}</b> <span class="pill up">${k === 'tplus' ? 'T+' : x.score100}</span> <span class="down small">${x.checks.filter((c) => !c.ok && !c.na).map((c) => `✗ ${U.esc(c.label)} (${U.esc(c.txt)})`).join(' · ')}</span></div>`; }).join('')}</details>` : '';
     return `${head}${tabs}${rules}
       <div class="pk-sum"><span style="color:${hz.color}"><b>${hz.label}</b> ${hz.range}</span><span>${H.picks.length} mã đạt${H.extra.length ? ` (+${H.extra.length} mã đạt nhưng vượt số mã tối đa ${res.risk.maxPositions})` : ''}</span><span>Giữ tiền ${U.num(H.cash, 0)}%</span></div>
       ${noStats ? '<div class="note"><b class="ref">Chưa kiểm định mẫu hình</b>: cổng xác suất cao cần kết quả kiểm định (Rà soát → Kiểm định mẫu hình chuyên gia; app tự chạy khi có dữ liệu thật). Trong lúc chờ, danh mục có thể trống.</div>' : ''}
@@ -195,18 +280,43 @@
       <div class="note">* Số cổ phiếu tính cho vốn ${U.num(cap / 1e6, 0)} triệu (sửa ở Vốn & rủi ro), rủi ro ${res.risk.riskPct}%/lệnh, tối đa ${res.risk.maxWeight}%/mã, làm tròn lô 100. Mua chia 2–3 lần trong vùng mua, đặt cắt lỗ ngay sau khi khớp. Danh mục là gợi ý tự động từ dữ liệu quá khứ, không phải lời khuyên đầu tư.</div>`;
   };
 
-  UI.run = async (app) => {
+  UI.run = async (app, { silent } = {}) => {
     if (app.picks && app.picks.running) return;
-    app.picks = { ...(app.picks || {}), running: true, label: 'Chuẩn bị', done: 0, total: 0 };
+    const prev = UI.get();
+    app.picks = { ...(app.picks || {}), running: true, label: silent ? 'Tự cập nhật theo giá mới' : 'Chuẩn bị', done: 0, total: 0 };
     const redraw = () => app.renderPicks && app.renderPicks();
     redraw();
     try {
-      const res = await run({ scope: U.store.get('picksScope', 'VN30W'), app, risk: app.state.risk, onProgress: (label, done, total) => { Object.assign(app.picks, { label, done, total }); redraw(); } });
+      const res = await run({ scope: U.store.get('picksScope', 'VN30W'), app, risk: app.state.risk, onProgress: (label, done, total) => { Object.assign(app.picks, { label, done, total }); if (!silent) redraw(); } });
       app.picks = { ...app.picks, running: false, res };
-      const c = Object.values(res.horizons).map((h) => h.picks.length);
-      U.toast(`Danh mục đề xuất: NH ${c[0]} · TH ${c[1]} · DH ${c[2]} mã`, 'ok', 3500);
-    } catch (e) { console.error(e); app.picks = { ...app.picks, running: false }; U.toast('Lỗi lọc danh mục: ' + e.message, 'err', 5000); }
+      if (!silent) U.toast(`Danh mục đề xuất: ${Object.entries(res.horizons).map(([x, h]) => `${hzOf(x).abbr} ${h.picks.length}`).join(' · ')} mã`, 'ok', 3500);
+      UI.announce(app, prev, res);
+    } catch (e) { console.error(e); app.picks = { ...app.picks, running: false }; if (!silent) U.toast('Lỗi lọc danh mục: ' + e.message, 'err', 5000); }
     redraw();
+  };
+
+  // Báo khi có mã MỚI đạt đủ quy tắc trong giờ giao dịch (so với lần lọc trước)
+  UI.announce = (app, prev, res) => {
+    if (!window.Notify || res.demo || !U.isTradingTime() || !prev || prev.demo) return;
+    const byS = Object.fromEntries(res.rows.map((r) => [r.sym, r]));
+    for (const [k, H] of Object.entries(res.horizons)) {
+      const old = new Set(prev.horizons && prev.horizons[k] ? prev.horizons[k].picks.map((p) => p.sym) : []);
+      for (const p of H.picks.filter((x) => !old.has(x.sym)).slice(0, 5)) {
+        const x = byS[p.sym].hz[k], pl = x.plan, z = hzOf(k);
+        Notify.send(app, { title: `🆕 ${p.sym} vào danh mục ${z.label}`, msg: `${k === 'tplus' ? `Tín hiệu MUA T+ (KL ${U.num(x.rvol || 0, 1)}× TB)` : `${x.action} ${x.score100}/100`} · giá ${U.price(byS[p.sym].price)} · vùng mua ${U.price(pl.buyLow)}–${U.price(pl.buyHigh)}, cắt lỗ ${U.price(pl.stop)}, MT1 ${U.price(pl.t1)}${x.hc && x.hc.p != null ? ` · XS thắng ${U.num(x.hc.p, 0)}%` : ''} · tỷ trọng ${U.num(p.w, 0)}% (tạm tính, chờ xác nhận cuối phiên).`, type: 'ok', kind: 'picks', sym: p.sym, key: `pick|${k}|${p.sym}` });
+      }
+    }
+  };
+  // Tự lọc lại: trong giờ giao dịch mỗi `min` phút; ngoài giờ lọc 1 lần khi danh mục đã cũ (sau khi phiên đóng cửa)
+  UI.auto = (app) => {
+    if (DataAPI.demo || (app.picks && app.picks.running) || document.hidden) return;
+    const A = UI.autoCfg(); const res = UI.get(); const now = Date.now();
+    if (now - (app._pkAuto || 0) < 50e3) return;
+    let due = false;
+    if (U.isTradingTime()) due = A.on && (!res || now - res.at >= A.min * 60e3);
+    else due = !!res && UI.stale(res) && now - res.at > 30 * 60e3;
+    if (!due) return;
+    app._pkAuto = now; UI.run(app, { silent: true });
   };
 
   UI.onClick = (app, e) => {
@@ -221,8 +331,12 @@
     }
     return false;
   };
-  UI.onChange = (app, e) => { if (e.target.matches('[data-pk-scope]')) { U.store.set('picksScope', e.target.value); return true; } return false; };
+  UI.onChange = (app, e) => {
+    if (e.target.matches('[data-pk-scope]')) { U.store.set('picksScope', e.target.value); return true; }
+    if (e.target.matches('[data-pk-auto]')) { const v = +e.target.value; U.store.set('picksAuto', v ? { on: true, min: v } : { on: false, min: 5 }); U.toast(v ? `Trong giờ giao dịch app tự lọc lại mỗi ${v} phút và báo khi có mã mới đạt` : 'Đã tắt tự lọc lại', 'ok', 3000); return true; }
+    return false;
+  };
 
-  window.Screener = { RULES, SCOPES, check, row, build, run, universe };
+  window.Screener = { RULES, SCOPES, HZT, hzInfo, check, tplusCheck, tplusPlan, tplusFresh, row, build, run, universe };
   window.PicksUI = UI;
 })();

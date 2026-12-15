@@ -359,14 +359,11 @@
         if ((symVal[sym] || 0) >= accEq * (S.maxSymbolPct ?? 20) / 100) continue;
         const r = decideFor(sym, hz); if (!r || !r.d) continue;
         if (hz === 'tplus') {
-          const t = tplusSig(r.b); const h = r.d.horizons.short; if (!h || !t.buy || t.prev) continue;
-          const val = MD.avgValue(r.b, 20); const c = r.b[r.b.length - 1].close;
-          if (val < Screener.RULES.short.minValue || -h.plan.stopPct > 7 || (r.d.market.score != null && r.d.market.score < -30)) continue;
-          if (C.on) { // chỉ vào lệnh T+ khi tín hiệu T+ đã được kiểm định có lợi thế và không có cảnh báo phân phối
-            const g = gateFor(sym); const e = g ? Setups.evidence('tplus', g.mkt, U.store.get('setupStats', null), C.minN) : null;
-            if (!g || !e || !e.edgeOk || e.win < Setups.winNeed(C, 'short') || g.distWarn.length || (g.mktDist != null && g.mktDist >= C.maxMktDist)) continue;
-          }
-          cands.push({ sym, score: h.score, limit: c * 1.01, stop: Math.max(h.plan.stop, c * 0.95), t1: h.plan.t1, t2: h.plan.t2, w: Math.max(10, Math.min(S.maxWeight, h.size ? h.size.rawWeight || 20 : 20)), why: `Tín hiệu mua T+ (MACD trên tín hiệu, giá trên MA20, KL ${U.num(t.rvol || 0, 2)}× TB) · NH ${h.score100}/100` });
+          // cùng bộ quy tắc với danh mục đề xuất T+ (screener.js → tplusCheck)
+          const h = r.d.horizons.short; if (!h) continue;
+          const ck = Screener.tplusCheck(r.b, r.d, C.on ? gateFor(sym) : null, app, sym); if (!ck.pass) continue;
+          const pl = ck.plan;
+          cands.push({ sym, score: (ck.prob ?? 0) * 10 + h.score / 100, limit: pl.buyHigh, stop: pl.stop, t1: pl.t1, t2: pl.t2, w: Math.max(10, Math.min(S.maxWeight, h.size ? h.size.rawWeight || 20 : 20)), why: `Tín hiệu mua T+ (MACD trên tín hiệu, giá trên MA20, KL ${U.num(ck.fresh.rvol || 0, 2)}× TB)${ck.prob != null ? ` · XS thắng ${U.num(ck.prob, 0)}%` : ''} · NH ${h.score100}/100` });
         } else {
           const h = r.d.horizons[hz]; if (!h) continue;
           const ck = Screener.check(hz, r.b, r.d, h, C.on ? gateFor(sym) : null, faFor(sym)); if (!ck.pass) continue;

@@ -631,3 +631,7 @@ details.card > summary { cursor: pointer; }
   .fa-grid { grid-template-columns: repeat(4, 1fr); gap: 4px; } .fa-grid > div { padding: 5px 6px; } .fa-grid b { font-size: 12px; }
   .fa-charts { grid-template-columns: 1fr; } .fa-groups { grid-template-columns: 1fr; }
 }
+
+/* tự lọc lại danh mục đề xuất trong phiên */
+.pk-auto{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pk-auto .input{width:auto}

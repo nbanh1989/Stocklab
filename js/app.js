@@ -85,7 +85,7 @@
       this._paperBusy = true; this._paperAt = Date.now();
       try {
         if (!TD.days.length || force) { TD.set(await MD.daily('VNINDEX', { minFresh: 30 })); }
-        Paper.ensureDefaults(); SetupsUI.auto(this);
+        Paper.ensureDefaults(); SetupsUI.auto(this); PicksUI.auto(this);
         await Notify.refreshHeld(); await Notify.refreshDecisions(this);
         Notify.paperEvents(this, await Paper.tick(this, { force }));
         Notify.checkHoldings(this); Notify.reminders(this);

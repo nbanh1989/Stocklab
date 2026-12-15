@@ -140,7 +140,7 @@
       this._paperBusy = true; this._paperAt = Date.now();
       try {
         if (!TD.days.length || force) TD.set(await MD.daily('VNINDEX', { minFresh: 30 }));
-        Paper.ensureDefaults(); SetupsUI.auto(this);
+        Paper.ensureDefaults(); SetupsUI.auto(this); PicksUI.auto(this);
         await Notify.refreshHeld(); await Notify.refreshDecisions(this);
         Notify.paperEvents(this, await Paper.tick(this, { force }));
         Notify.checkHoldings(this); Notify.reminders(this);
@@ -588,14 +588,14 @@
         <div class="m-wl">${list.map((s) => {
           const q = this.watchPrice(s); const d = this.wlDec[s];
           const hz = d && d.horizons ? ['short', 'medium', 'long'].map((k) => d.horizons[k]).filter(Boolean) : [];
-          const buyH = hz.filter((h) => h.cls === 'up');
+          const buyH = hz.filter((h) => h.cls === 'up'); const tp = (this.wlT || {})[s];
           return `<div class="m-wrow" data-open="${s}">
             <div class="m-w1"><b>${s}</b>${buyH.length ? `<small class="up">${buyH.map((h) => h.abbr).join('·')} mua</small>` : ''}</div>
             <div class="m-w2 ${q ? U.cls(q.change) : ''}"><b>${q ? U.price(q.close, s) : '…'}</b><small>${q ? U.pct(q.pct) : ''}</small></div>
-            <div class="m-w3">${hz.length ? hz.map((h) => `<span class="pill ${h.cls}" title="${h.label}: ${h.action}">${h.abbr} ${AB[h.action] || ''}<small>${h.score100}</small></span>`).join('') : `<span class="muted small">${DataAPI.demo ? 'khoá' : '…'}</span>`}</div>
+            <div class="m-w3">${tp && (tp.fresh || tp.sell) ? `<span class="pill ${tp.fresh ? 'up' : 'down'}" title="Robot T+">T+ ${tp.fresh ? 'M' : 'B'}</span>` : ''}${hz.length ? hz.map((h) => `<span class="pill ${h.cls}" title="${h.label}: ${h.action}">${h.abbr} ${AB[h.action] || ''}<small>${h.score100}</small></span>`).join('') : `<span class="muted small">${DataAPI.demo ? 'khoá' : '…'}</span>`}</div>
             <button class="icon-btn xs" data-m="wdel" data-sym="${s}" aria-label="Bỏ ${s}">${U.icon('x', 13)}</button></div>`;
         }).join('') || '<div class="empty">Danh mục trống — thêm mã ở ô phía trên.</div>'}</div>
-        <div class="note">M+ = mua mạnh · M = mua · TD = theo dõi · G = giảm tỷ trọng · B = bán; số nhỏ là điểm đồng thuận 0–100. Giá cập nhật theo chu kỳ làm mới; điểm Hội đồng Agent tính lại mỗi phút trong giờ giao dịch và báo khi khuyến nghị đổi.${this.watchAt ? ` Lần cuối: ${hms(this.watchAt)}.` : ''}</div>`;
+        <div class="note">T+ M / T+ B = Robot T+ vừa cho mua / đang báo bán · M+ = mua mạnh · M = mua · TD = theo dõi · G = giảm tỷ trọng · B = bán; số nhỏ là điểm đồng thuận 0–100. Giá cập nhật theo chu kỳ làm mới; điểm Hội đồng Agent tính lại mỗi phút trong giờ giao dịch và báo khi khuyến nghị đổi.${this.watchAt ? ` Lần cuối: ${hms(this.watchAt)}.` : ''}</div>`;
       if (focus) U.$('[data-watch-add]', el).focus();
     },
     addWatch(v) {
@@ -618,7 +618,7 @@
             if (DataAPI.demo) { this.wlDec[s] = null; continue; }
             const [pe, pb] = U.isIndex(s) ? [[], []] : await Promise.all([DataAPI.ratioHistory(s, 'PRICE_TO_EARNINGS').catch(() => []), DataAPI.ratioHistory(s, 'PRICE_TO_BOOK').catch(() => [])]);
             const d = Agents.decide(bars, { index: idx, pe, pb, light: true, risk: this.state.risk, isIndex: U.isIndex(s), tuned: Optimizer.get(), symbol: s });
-            this.wlDec[s] = d;
+            this.wlDec[s] = d; (this.wlT = this.wlT || {})[s] = U.isIndex(s) ? null : Screener.tplusFresh(bars);
             const fe = U.isIndex(s) ? null : await FA.get(s).then((f) => (f ? FA.evaluate(f, { bars, index: idx }) : null)).catch(() => null);
             if (fe) FA.ev[s] = fe;
             try { if (d && !U.isIndex(s)) { d.gate = Setups.gate(d, Setups.scan(bars, idx), idx, this, s, fe); Notify.setupAlerts(this, s, d); } } catch (e) { /* */ }

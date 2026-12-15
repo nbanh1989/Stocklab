@@ -15,7 +15,7 @@
   const N = { dec: {}, decAt: 0, cfg: null };
   const day = () => U.todayISO();
   const hash = (s) => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
-  const KINDS = { hold: 'Đang đầu tư', signal: 'Theo dõi', robot: 'Robot', fill: 'Lệnh', remind: 'Nhắc', system: 'Hệ thống' };
+  const KINDS = { hold: 'Đang đầu tư', signal: 'Theo dõi', picks: 'Đề xuất', robot: 'Robot', fill: 'Lệnh', remind: 'Nhắc', system: 'Hệ thống' };
 
   const when = (t) => { const d = new Date(t + 7 * 3600e3); const p = (x) => String(x).padStart(2, '0'); return `${p(d.getUTCDate())}/${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; };
   N.log = () => U.store.get('alertLog', []);
@@ -138,7 +138,7 @@
       const pos = Paper.accounts().filter((a) => a.type === 'manual').flatMap((a) => Paper.positions(a));
       const near = pos.filter((p) => p.stop != null && p.price != null && p.price <= p.stop * 1.03).map((p) => p.sym);
       const pend = Paper.accounts().flatMap((a) => (a.type === 'manual' ? a.orders.filter((o) => o.status === 'pending') : a.pending || []));
-      const pk = PicksUI.get(); const picks = pk && !pk.demo ? Object.entries(pk.horizons).map(([k, h]) => `${Agents.HORIZONS[k].abbr}: ${h.picks.map((x) => x.sym).join(', ') || '—'}`).join(' · ') : 'chưa lọc';
+      const pk = PicksUI.get(); const picks = pk && !pk.demo ? Object.entries(pk.horizons).map(([k, h]) => `${Screener.hzInfo(k).abbr}: ${h.picks.map((x) => x.sym).join(', ') || '—'}`).join(' · ') : 'chưa lọc';
       return `${pos.length} vị thế đang giữ${near.length ? ` (gần cắt lỗ: ${near.join(', ')})` : ''} · ${pend.length} lệnh chờ · Đề xuất ${picks}`;
     };
     if (hm >= 8 * 60 + 45 && hm < 9 * 60 + 15) N.send(app, { title: '⏰ Chuẩn bị phiên sáng', msg: summary(), type: 'info', kind: 'remind', key: 'remind|am' });
