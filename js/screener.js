@@ -230,8 +230,10 @@
       </div>${prog}`;
     if (!res || !res.horizons[k]) return head + '<div class="empty">Bấm <b>Lọc lại</b> để Hội đồng Agent chấm cả rổ và lập danh mục đề xuất mua cho T+ và 3 kỳ hạn.<br><small>VN30 + danh mục theo dõi mất khoảng 20–60 giây.</small></div>';
     if (res.demo) return head + '<div class="note"><b class="ref">Đang dùng dữ liệu mẫu</b>: danh mục đề xuất bị khoá (giá không có thật).</div>';
-    const H = res.horizons[k]; const R = RULES[k]; const hz = hzOf(k);
     const byS = Object.fromEntries(res.rows.map((r) => [r.sym, r]));
+    // phòng dữ liệu lưu từ bản cũ/lỗi: chỉ giữ mã có trong bảng chấm
+    const H0 = res.horizons[k]; const H = { ...H0, picks: H0.picks.filter((p) => p && byS[p.sym] && byS[p.sym].hz[k]), near: (H0.near || []).filter((x) => typeof x === 'string' && byS[x] && byS[x].hz[k]), extra: H0.extra || [] };
+    const R = RULES[k]; const hz = hzOf(k);
     const tabs = `<div class="seg pk-tabs">${Object.keys(RULES).filter((x) => res.horizons[x]).map((x) => `<button data-pk-hz="${x}" class="${x === k ? 'on' : ''}" style="${x === k ? `--hc:${hzOf(x).color}` : ''}">${compact ? hzOf(x).abbr : hzOf(x).label} <b>${res.horizons[x].picks.length}</b></button>`).join('')}</div>`;
     const C0 = Setups.cfg(app); const T = RULES.tplus;
     const rules = k === 'tplus' ? `<details class="pk-rules"><summary>${U.icon('filter', 13)} Quy tắc sàng lọc T+ (mã phải đạt tất cả)</summary><ol>
