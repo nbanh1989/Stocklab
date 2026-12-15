@@ -373,6 +373,8 @@ Menu bên trái (trong `index.html`, khối `<nav class="drawer-panel">`) đã c
 
 ## 6. Khắc phục sự cố
 
+- **Sửa JS/CSS rồi đăng lên mạng (GitHub Pages) mà điện thoại vẫn chạy bản cũ**: trình duyệt giữ file cũ tới 10 phút. Mỗi lần sửa, đổi số phiên bản `?v=...` ở các thẻ `<script>`/`<link>` trong `index.html` và `mobile.html` (vd `?v=20261215b` → `?v=20261216a`) để máy tải bản mới ngay.
+
 | Hiện tượng | Cách xử lý |
 |---|---|
 | Nhãn vàng **DỮ LIỆU MẪU** | Kiểm tra Internet; thử cách B/C (chạy `server.py`); thử trình duyệt Chrome |
