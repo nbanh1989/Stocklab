@@ -160,7 +160,7 @@
       const picks = ok.slice(0, risk.maxPositions || 8).map((r) => ({ sym: r.sym, w: Math.max(r.hz[k].weight, 0) }));
       const sum = picks.reduce((a, p) => a + p.w, 0); const f = sum > 100 ? 100 / sum : 1;
       picks.forEach((p) => { p.w *= f; const r = rows.find((x) => x.sym === p.sym); const px = r.hz[k].plan.entry || r.price; p.odd = Math.floor((risk.capital * p.w / 100) / px); p.shares = Math.floor(p.odd / 100) * 100; p.value = p.shares * px; });
-      const near = rows.filter((r) => r.hz[k] && !r.hz[k].pass && r.hz[k].failed.length <= 2 && r.hz[k].cls === 'up').sort((a, b) => a.hz[k].failed.length - b.hz[k].failed.length || b.hz[k].score - a.hz[k].score).slice(0, 8).map((r) => r.sym);
+      const near = rows.filter((r) => r.hz[k] && !r.hz[k].pass && r.hz[k].failed.length <= (k === 'tplus' ? 99 : 2) && r.hz[k].cls === 'up') // T+: mọi mã đang có tín hiệu.sort((a, b) => a.hz[k].failed.length - b.hz[k].failed.length || b.hz[k].score - a.hz[k].score).slice(0, 8).map((r) => r.sym);
       H[k] = { picks, extra: ok.slice(risk.maxPositions || 8).map((r) => r.sym), near, cash: Math.max(0, 100 - picks.reduce((a, p) => a + p.w, 0)) };
     }
     return H;
@@ -270,16 +270,16 @@
           <td class="down">${U.price(pl.stop)}<small> ${U.pct(pl.stopPct, 1)}</small></td><td class="up">${U.price(pl.t1)}</td><td class="up">${U.price(pl.t2)}</td><td>${U.num(pl.rr, 1)}</td><td>${x.hc && x.hc.p != null ? `<b class="${pc(x)}">${U.num(x.hc.p, 0)}%</b><small> ${U.esc(x.hc.setup || '')}</small>` : '—'}</td><td>${r.fa ? `<b>${r.fa.grade}</b><small> ${k === 'medium' ? 'CS ' + r.fa.cs : k === 'long' ? 'BF ' + r.fa.bf : r.fa.score ?? ''}</small>` : '—'}</td>
           <td><b>${U.num(p.w, 1)}%</b></td><td>${p.shares ? U.num(p.shares, 0) : `<span class="muted" title="Vốn nhỏ so với giá: mua lô lẻ hoặc tăng vốn">lẻ ${U.num(p.odd, 0)}</span>`}</td><td>${bt(x)}</td>
           <td><button class="btn xs primary" data-pk-buy="${p.sym}|${k}">Mua ảo</button></td></tr>`; }).join('')}</tbody></table></div>`)
-      : `<div class="empty">${res.tentative ? 'Lúc này' : 'Hôm nay'} không có mã nào đạt đủ quy tắc ${hz.label}.${k === 'tplus' ? ' Mã có tín hiệu T+ nhưng trượt 1–2 quy tắc nằm ở mục <b>Gần đạt</b> bên dưới.' : ''} Giữ tiền cũng là một quyết định — không mua cho bằng được.</div>`;
+      : `<div class="empty">${res.tentative ? 'Lúc này' : 'Hôm nay'} không có mã nào đạt đủ quy tắc ${hz.label}.${k === 'tplus' ? ' Mã đang có tín hiệu T+ nhưng chưa đạt nằm ở mục bên dưới (ghi rõ trượt quy tắc nào).' : ''} Giữ tiền cũng là một quyết định — không mua cho bằng được.</div>`;
     const noStats = Setups.cfg(app).on && !U.store.get('setupStats', null);
     let tNote = '';
     if (k === 'tplus' && C0.on) {
       const stt = U.store.get('setupStats', null); const e = stt ? Setups.evidence('tplus', null, stt, C0.minN) : null; const ref = !!U.store.get('picksTplusRef', false);
       const ev = e ? `Kiểm định ${stt.symbols} mã ~10 năm: tín hiệu T+ chạm MT1 trước cắt lỗ <b>${U.num(e.win, 0)}%</b> (${e.n} lần), vào lệnh ngẫu nhiên ${U.num(e.base, 0)}%, lãi TB ${U.pct(e.avg, 2)}/lệnh — ${e.edgeOk && e.win >= Setups.winNeed(C0, 'short') ? 'đạt ngưỡng xác suất cao.' : '<b>chưa có lợi thế so với ngẫu nhiên</b>.'}` : 'Chưa kiểm định tín hiệu T+ (Rà soát → Kiểm định mẫu hình).';
-      tNote = `<div class="note">${ev} ${ref ? '<b class="down">Đang ở chế độ T+ tham khảo:</b> danh mục T+ không qua cổng xác suất cao — rủi ro cao, chỉ để tham khảo; Robot ngăn T+ cũng theo chế độ này.' : 'Theo nguyên tắc chỉ khuyến nghị khi xác suất cao, danh mục T+ chỉ có mã khi tín hiệu đạt cổng; các mã đang có tín hiệu T+ xem ở <b>Gần đạt</b>.'}
+      tNote = `<div class="note">${ev} ${ref ? '<b class="down">Đang ở chế độ T+ tham khảo:</b> danh mục T+ không qua cổng xác suất cao — rủi ro cao, chỉ để tham khảo; Robot ngăn T+ cũng theo chế độ này.' : 'Theo nguyên tắc chỉ khuyến nghị khi xác suất cao, danh mục T+ chỉ có mã khi tín hiệu đạt cổng; các mã đang có tín hiệu T+ xem ở mục <b>Đang có tín hiệu MUA T+ nhưng chưa đạt</b>.'}
         <label class="pk-auto" style="margin-top:6px"><input type="checkbox" data-pk-tref ${ref ? 'checked' : ''}> T+ tham khảo (bỏ qua cổng xác suất cao cho T+)</label></div>`;
     }
-    const near = H.near.length ? `<details class="pk-near"><summary>Gần đạt (${H.near.length}) — ${k === 'tplus' ? 'có tín hiệu MUA T+' : 'Hội đồng cho MUA'} nhưng trượt 1–2 quy tắc</summary>
+    const near = H.near.length ? `<details class="pk-near" ${k === 'tplus' && !H.picks.length ? 'open' : ''}><summary>${k === 'tplus' ? `Đang có tín hiệu MUA T+ nhưng chưa đạt (${H.near.length})` : `Gần đạt (${H.near.length}) — Hội đồng cho MUA nhưng trượt 1–2 quy tắc`}</summary>
       ${H.near.map((s) => { const x = byS[s].hz[k]; return `<div class="pk-nr" data-open="${s}"><b>${s}</b> <span class="pill up">${k === 'tplus' ? 'T+' : x.score100}</span> <span class="down small">${x.checks.filter((c) => !c.ok && !c.na).map((c) => `✗ ${U.esc(c.label)} (${U.esc(c.txt)})`).join(' · ')}</span></div>`; }).join('')}</details>` : '';
     return `${head}${tabs}${rules}
       <div class="pk-sum"><span style="color:${hz.color}"><b>${hz.label}</b> ${hz.range}</span><span>${H.picks.length} mã đạt${H.extra.length ? ` (+${H.extra.length} mã đạt nhưng vượt số mã tối đa ${res.risk.maxPositions})` : ''}</span><span>Giữ tiền ${U.num(H.cash, 0)}%</span></div>
