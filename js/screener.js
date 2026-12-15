@@ -109,9 +109,9 @@
     if (C0.on) {
       add('dist', 'Không có cảnh báo bán/phân phối (mã và VN-Index)', g && !g.distWarn.length && !(g.mktDist != null && g.mktDist >= C0.maxMktDist),
         !g ? '—' : g.distWarn.length ? g.distWarn.map((a) => a.s.abbr).join(', ') : g.mktDist != null && g.mktDist >= C0.maxMktDist ? `VN-Index ${g.mktDist} phiên phân phối` : 'không có');
-      const need = Setups.winNeed(C0, 'short');
-      add('hc', `Tín hiệu T+ đã kiểm định có lợi thế, xác suất chạm MT1 ≥ ${need}%`, !!(e && e.edgeOk && e.win >= need && !symBad),
-        !st ? 'chưa kiểm định mẫu hình' : !e ? 'chưa có số liệu' : `thắng ${U.num(e.win, 0)}% (${e.n} lần, ${e.regime}; ngẫu nhiên ${U.num(e.base, 0)}%)${per ? ` · mã này ${U.num(per.win, 0)}%/${per.n} lần` : ''}${e.edgeOk ? '' : ' · chưa có lợi thế'}${symBad ? ' · mã này phản ứng kém' : ''}`);
+      const need = Setups.winNeed(C0, 'short'); const relax = !!U.store.get('picksTplusRef', false); // "T+ tham khảo": chỉ hiện, không bắt buộc
+      add('hc', `Tín hiệu T+ đã kiểm định có lợi thế, xác suất chạm MT1 ≥ ${need}%${relax ? ' (đang tắt — chế độ tham khảo)' : ''}`, !!(e && e.edgeOk && e.win >= need && !symBad),
+        !st ? 'chưa kiểm định mẫu hình' : !e ? 'chưa có số liệu' : `thắng ${U.num(e.win, 0)}% (${e.n} lần, ${e.regime}; ngẫu nhiên ${U.num(e.base, 0)}%)${per ? ` · mã này ${U.num(per.win, 0)}%/${per.n} lần` : ''}${e.edgeOk ? '' : ' · chưa có lợi thế'}${symBad ? ' · mã này phản ứng kém' : ''}`, relax);
     }
     const failed = C.filter((x) => !x.ok && !x.na);
     const risk = d.risk || Agents.DEFAULT_RISK; const mF = h && h.size ? h.size.mF : 0.75;
@@ -272,12 +272,19 @@
           <td><button class="btn xs primary" data-pk-buy="${p.sym}|${k}">Mua ảo</button></td></tr>`; }).join('')}</tbody></table></div>`)
       : `<div class="empty">${res.tentative ? 'Lúc này' : 'Hôm nay'} không có mã nào đạt đủ quy tắc ${hz.label}.${k === 'tplus' ? ' Mã có tín hiệu T+ nhưng trượt 1–2 quy tắc nằm ở mục <b>Gần đạt</b> bên dưới.' : ''} Giữ tiền cũng là một quyết định — không mua cho bằng được.</div>`;
     const noStats = Setups.cfg(app).on && !U.store.get('setupStats', null);
+    let tNote = '';
+    if (k === 'tplus' && C0.on) {
+      const stt = U.store.get('setupStats', null); const e = stt ? Setups.evidence('tplus', null, stt, C0.minN) : null; const ref = !!U.store.get('picksTplusRef', false);
+      const ev = e ? `Kiểm định ${stt.symbols} mã ~10 năm: tín hiệu T+ chạm MT1 trước cắt lỗ <b>${U.num(e.win, 0)}%</b> (${e.n} lần), vào lệnh ngẫu nhiên ${U.num(e.base, 0)}%, lãi TB ${U.pct(e.avg, 2)}/lệnh — ${e.edgeOk && e.win >= Setups.winNeed(C0, 'short') ? 'đạt ngưỡng xác suất cao.' : '<b>chưa có lợi thế so với ngẫu nhiên</b>.'}` : 'Chưa kiểm định tín hiệu T+ (Rà soát → Kiểm định mẫu hình).';
+      tNote = `<div class="note">${ev} ${ref ? '<b class="down">Đang ở chế độ T+ tham khảo:</b> danh mục T+ không qua cổng xác suất cao — rủi ro cao, chỉ để tham khảo; Robot ngăn T+ cũng theo chế độ này.' : 'Theo nguyên tắc chỉ khuyến nghị khi xác suất cao, danh mục T+ chỉ có mã khi tín hiệu đạt cổng; các mã đang có tín hiệu T+ xem ở <b>Gần đạt</b>.'}
+        <label class="pk-auto" style="margin-top:6px"><input type="checkbox" data-pk-tref ${ref ? 'checked' : ''}> T+ tham khảo (bỏ qua cổng xác suất cao cho T+)</label></div>`;
+    }
     const near = H.near.length ? `<details class="pk-near"><summary>Gần đạt (${H.near.length}) — ${k === 'tplus' ? 'có tín hiệu MUA T+' : 'Hội đồng cho MUA'} nhưng trượt 1–2 quy tắc</summary>
       ${H.near.map((s) => { const x = byS[s].hz[k]; return `<div class="pk-nr" data-open="${s}"><b>${s}</b> <span class="pill up">${k === 'tplus' ? 'T+' : x.score100}</span> <span class="down small">${x.checks.filter((c) => !c.ok && !c.na).map((c) => `✗ ${U.esc(c.label)} (${U.esc(c.txt)})`).join(' · ')}</span></div>`; }).join('')}</details>` : '';
     return `${head}${tabs}${rules}
       <div class="pk-sum"><span style="color:${hz.color}"><b>${hz.label}</b> ${hz.range}</span><span>${H.picks.length} mã đạt${H.extra.length ? ` (+${H.extra.length} mã đạt nhưng vượt số mã tối đa ${res.risk.maxPositions})` : ''}</span><span>Giữ tiền ${U.num(H.cash, 0)}%</span></div>
       ${noStats ? '<div class="note"><b class="ref">Chưa kiểm định mẫu hình</b>: cổng xác suất cao cần kết quả kiểm định (Rà soát → Kiểm định mẫu hình chuyên gia; app tự chạy khi có dữ liệu thật). Trong lúc chờ, danh mục có thể trống.</div>' : ''}
-      ${alloc}${list}${near}
+      ${tNote}${alloc}${list}${near}
       <div class="note">* Số cổ phiếu tính cho vốn ${U.num(cap / 1e6, 0)} triệu (sửa ở Vốn & rủi ro), rủi ro ${res.risk.riskPct}%/lệnh, tối đa ${res.risk.maxWeight}%/mã, làm tròn lô 100. Mua chia 2–3 lần trong vùng mua, đặt cắt lỗ ngay sau khi khớp. Danh mục là gợi ý tự động từ dữ liệu quá khứ, không phải lời khuyên đầu tư.</div>`;
   };
 
@@ -334,6 +341,7 @@
   };
   UI.onChange = (app, e) => {
     if (e.target.matches('[data-pk-scope]')) { U.store.set('picksScope', e.target.value); return true; }
+    if (e.target.matches('[data-pk-tref]')) { U.store.set('picksTplusRef', !!e.target.checked); U.toast(e.target.checked ? 'T+ tham khảo: bỏ qua cổng xác suất cho T+ — bấm Lọc lại' : 'T+ quay lại chỉ nhận mã qua cổng xác suất cao — bấm Lọc lại', 'ok', 3500); UI.run(app); return true; }
     if (e.target.matches('[data-pk-auto]')) { const v = +e.target.value; U.store.set('picksAuto', v ? { on: true, min: v } : { on: false, min: 5 }); U.toast(v ? `Trong giờ giao dịch app tự lọc lại mỗi ${v} phút và báo khi có mã mới đạt` : 'Đã tắt tự lọc lại', 'ok', 3000); return true; }
     return false;
   };
