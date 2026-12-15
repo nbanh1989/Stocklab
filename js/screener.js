@@ -160,7 +160,8 @@
       const picks = ok.slice(0, risk.maxPositions || 8).map((r) => ({ sym: r.sym, w: Math.max(r.hz[k].weight, 0) }));
       const sum = picks.reduce((a, p) => a + p.w, 0); const f = sum > 100 ? 100 / sum : 1;
       picks.forEach((p) => { p.w *= f; const r = rows.find((x) => x.sym === p.sym); const px = r.hz[k].plan.entry || r.price; p.odd = Math.floor((risk.capital * p.w / 100) / px); p.shares = Math.floor(p.odd / 100) * 100; p.value = p.shares * px; });
-      const near = rows.filter((r) => r.hz[k] && !r.hz[k].pass && r.hz[k].failed.length <= (k === 'tplus' ? 99 : 2) && r.hz[k].cls === 'up') // T+: mọi mã đang có tín hiệu.sort((a, b) => a.hz[k].failed.length - b.hz[k].failed.length || b.hz[k].score - a.hz[k].score).slice(0, 8).map((r) => r.sym);
+      // gần đạt: trượt ≤ 2 quy tắc; riêng T+ liệt kê mọi mã đang có tín hiệu MUA T+
+      const near = rows.filter((r) => r.hz[k] && !r.hz[k].pass && r.hz[k].failed.length <= (k === 'tplus' ? 99 : 2) && r.hz[k].cls === 'up').sort((a, b) => a.hz[k].failed.length - b.hz[k].failed.length || b.hz[k].score - a.hz[k].score).slice(0, 8).map((r) => r.sym);
       H[k] = { picks, extra: ok.slice(risk.maxPositions || 8).map((r) => r.sym), near, cash: Math.max(0, 100 - picks.reduce((a, p) => a + p.w, 0)) };
     }
     return H;
