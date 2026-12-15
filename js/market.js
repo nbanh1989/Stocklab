@@ -16,20 +16,23 @@
     iso,
     // minFresh: số giây tối thiểu giữa hai lần làm mới phần cuối
     async daily(sym, { minFresh = 8, years = 2.2 } = {}) {
+      // bộ đệm có thể giữ nhiều năm hơn mức cần (vd 11 năm sau khi kiểm định): chỉ trả phần `years` năm gần nhất
+      const cut = (b) => { const k = Math.round(years * 252) + 5; return b.length > k ? b.slice(-k) : b; };
       const c = cache[sym]; const now = Date.now();
-      if (c && c.bars.length && now - c.at < minFresh * 1000) return c.bars;
+      if (c && c.bars.length && c.years >= years && now - c.at < minFresh * 1000) return cut(c.bars); // đủ số năm cần và vừa làm mới
       if (c && c.bars.length && c.years >= years) {
-        if (c.pending) return c.pending;
-        c.pending = (async () => {
-          try {
-            const last = c.bars[c.bars.length - 1];
-            const f = await DataAPI.candles(sym, 'D', { from: last.time - 4 * DAY });
-            if (f.length) c.bars = c.bars.filter((b) => b.time < f[0].time).concat(f);
-            c.at = Date.now();
-          } catch (e) { /* giữ dữ liệu cũ */ }
-          c.pending = null; return c.bars;
-        })();
-        return c.pending;
+        if (!c.pending) {
+          c.pending = (async () => {
+            try {
+              const last = c.bars[c.bars.length - 1];
+              const f = await DataAPI.candles(sym, 'D', { from: last.time - 4 * DAY });
+              if (f.length) c.bars = c.bars.filter((b) => b.time < f[0].time).concat(f);
+              c.at = Date.now();
+            } catch (e) { /* giữ dữ liệu cũ */ }
+            c.pending = null; return c.bars;
+          })();
+        }
+        return cut(await c.pending);
       }
       const bars = await DataAPI.candles(sym, 'D', { from: vnNowSec() - Math.round(years * 365 * DAY) });
       cache[sym] = { bars, at: Date.now(), years };

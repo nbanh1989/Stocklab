@@ -183,6 +183,7 @@
     const rows = []; let k = 0;
     for (const s of syms) {
       k++; const x = data[s];
+      if (x && x.bars && x.bars.length > 1300) x.bars = x.bars.slice(-1300); // ~5 năm là đủ; bộ đệm có thể giữ 11 năm sau khi kiểm định
       if (onProgress && k % 3 === 0) { onProgress(`Hội đồng chấm ${s}`, syms.length + k, syms.length * 2); await new Promise((r) => setTimeout(r, 0)); }
       if (!x || !x.bars || x.bars.length < 120) continue;
       try {
