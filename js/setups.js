@@ -177,6 +177,8 @@
   const add = (a, o) => { if (!o) return; a.n++; if (o.win) a.w++; a.r += o.ret; };
   const fin = (a, base) => { const [lo, hi] = wilson(a.w, a.n); const win = a.n ? (a.w / a.n) * 100 : null; return { n: a.n, win, lo, hi, avg: a.n ? a.r / a.n : null, base, edge: win != null && base != null ? win - base : null }; };
 
+  // tăng số này khi cách kiểm định thay đổi → app tự kiểm định lại (2: sửa lỗi chỉ dùng 2 năm dữ liệu đã đệm)
+  const STATS_VER = 2;
   async function validate({ symbols, onProgress, risk } = {}) {
     const fee = ((risk && risk.feePct) || 0.15) / 100, tax = ((risk && risk.taxPct) || 0.1) / 100;
     const index = await MD.daily('VNINDEX', { years: 11, minFresh: 3600 });
@@ -210,7 +212,7 @@
       const bAll = s.side === 'buy' ? B[s.hz].all.win : SB[s.hz].win;
       stats[s.id] = { all: fin(acc[s.id].all, bAll), b1: fin(acc[s.id].b1, s.side === 'buy' ? B[s.hz].b1.win : bAll), b0: fin(acc[s.id].b0, s.side === 'buy' ? B[s.hz].b0.win : bAll) };
     }
-    const res = { date: U.todayISO(), at: Date.now(), symbols: symbols.length, base: B, sellBase: SB, stats, per };
+    const res = { ver: STATS_VER, date: U.todayISO(), at: Date.now(), symbols: symbols.length, base: B, sellBase: SB, stats, per };
     U.store.set('setupStats', res);
     return res;
   }
@@ -345,7 +347,7 @@
   // tự kiểm định nếu chưa có hoặc quá 7 ngày (chạy nền khi có dữ liệu thật)
   UI.auto = (app) => {
     const st = U.store.get('setupStats', null);
-    if (DataAPI.demo || (st && Date.now() - st.at < 7 * 86400e3) || (app.setupRun && app.setupRun.running) || UI._auto) return;
+    if (DataAPI.demo || (st && st.ver === STATS_VER && Date.now() - st.at < 7 * 86400e3) || (app.setupRun && app.setupRun.running) || UI._auto) return;
     UI._auto = true; setTimeout(() => UI.run(app), 15000);
   };
 
