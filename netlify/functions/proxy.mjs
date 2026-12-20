@@ -1,6 +1,6 @@
 // Trạm trung chuyển dữ liệu khi ứng dụng được đăng trên Netlify (dự phòng khi trình duyệt
 // không gọi thẳng được API VNDirect). Chỉ cho phép 2 máy chủ dữ liệu, giống server.py.
-const ALLOWED = new Set(['dchart-api.vndirect.com.vn', 'api-finfo.vndirect.com.vn']);
+const ALLOWED = new Set(['dchart-api.vndirect.com.vn', 'api-finfo.vndirect.com.vn', 'services.entrade.com.vn']);
 export default async (req) => {
   const target = new URL(req.url).searchParams.get('url') || '';
   let host = '';

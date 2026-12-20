@@ -96,7 +96,7 @@
     if (ex.index && ex.index.length > 60) {
       const ib = ex.index; const ic = ib.map((b) => b.close), iv = ib.map((b) => b.volume);
       const s50 = TA.sma(ic, 50), s200 = TA.sma(ic, 200);
-      const dist = rollingCount(ic.map((x, i) => i > 0 && x < ic[i - 1] * 0.998 && iv[i] > iv[i - 1]), 25);
+      const dist = TA.distDays(ic, iv); // O'Neil: 25 phiên, hết hiệu lực khi chỉ số vượt ≥ 5%
       const ser = (arr) => ib.map((b, i) => ({ time: b.time, value: arr[i] }));
       X.idx = alignByTime(bars, ser(ic)); X.idx50 = alignByTime(bars, ser(s50)); X.idx200 = alignByTime(bars, ser(s200)); X.idxDist = alignByTime(bars, ser(dist));
       X.rs = c.map((x, i) => (X.idx[i] ? x / X.idx[i] : null));

@@ -635,3 +635,10 @@ details.card > summary { cursor: pointer; }
 /* tự lọc lại danh mục đề xuất trong phiên */
 .pk-auto{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .pk-auto .input{width:auto}
+
+/* Trạng thái thị trường chung trên Danh mục đề xuất */
+.pk-reg { border: 1px solid var(--line2); border-left: 4px solid var(--refc); border-radius: 8px; padding: 8px 10px; margin: 8px 0; background: var(--card3); display: grid; gap: 4px; }
+.pk-reg.up { border-left-color: var(--up); } .pk-reg.down { border-left-color: var(--down); }
+.pk-reg-h { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.pk-reg.up .pk-reg-h b { color: var(--up); } .pk-reg.down .pk-reg-h b { color: var(--down); } .pk-reg.ref .pk-reg-h b { color: var(--refc); }
+.pk-lead .pk-nr { padding: 6px 0; }

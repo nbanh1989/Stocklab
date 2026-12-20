@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parent
 ALLOWED_HOSTS = {
     "dchart-api.vndirect.com.vn",
     "api-finfo.vndirect.com.vn",
+    "services.entrade.com.vn",
 }
 # Dữ liệu dùng chung giữa máy tính và điện thoại (tài khoản ảo, sổ khuyến nghị, danh mục...)
 # và cấu hình kênh thông báo đẩy. Thư mục này KHÔNG được phục vụ ra ngoài.

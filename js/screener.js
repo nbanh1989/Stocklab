@@ -122,7 +122,10 @@
   // Tóm tắt 1 mã cho bảng (gọn để lưu)
   function row(sym, bars, d, g, fa) {
     const n = bars.length; const b = bars[n - 1]; const pv = bars[n - 2] || b;
+    const cl = bars.map((x) => x.close); const s50 = TA.sma(cl, 50)[n - 1], s200 = TA.sma(cl, 200)[n - 1];
+    const hi52 = Math.max(...bars.slice(-250).map((x) => x.high)); const r63 = n > 64 ? (b.close / bars[n - 64].close - 1) * 100 : null;
     const out = { sym, price: b.close, pct: (b.close / pv.close - 1) * 100, day: MD.iso(b.time), hz: {},
+      lead: { s50, s200, fromHigh: (b.close / hi52 - 1) * 100, r63, val: MD.avgValue(bars, 20) },
       fa: fa ? { grade: fa.grade, score: fa.score, th: fa.th.pass, dh: fa.dh.pass, cs: `${fa.styles.canslim.ok}/${fa.styles.canslim.n}`, bf: `${fa.styles.buffett.ok}/${fa.styles.buffett.n}` } : null };
     if (d.horizons.short) {
       const t = tplusCheck(bars, d, g, window.App, sym); const h = d.horizons.short;
@@ -167,6 +170,14 @@
     return H;
   }
 
+  // Cổ phiếu dẫn dắt (O'Neil/Minervini): mạnh hơn VN-Index 3 tháng, giá trên MA50 và MA200, cách đỉnh 52 tuần ≤ 25%,
+  // đủ thanh khoản. Dùng làm danh sách chờ mua khi thị trường chưa xác nhận tăng.
+  function leaders(rows, index) {
+    const n = index.length; const ir = n > 64 ? (index[n - 1].close / index[n - 64].close - 1) * 100 : 0;
+    const ok = rows.filter((r) => r.lead && r.lead.r63 != null && r.lead.s50 && r.lead.s200 && r.price > r.lead.s50 && r.price > r.lead.s200 && r.lead.fromHigh >= -25 && r.lead.val >= 10e9 && r.lead.r63 > ir);
+    return ok.sort((a, b) => b.lead.r63 - a.lead.r63).slice(0, 8).map((r) => ({ sym: r.sym, rs: r.lead.r63 - ir, fromHigh: r.lead.fromHigh }));
+  }
+
   async function universe(scope, app) {
     const wl = ((app && app.state && app.state.watchlist) || []).filter((s) => !U.isIndex(s));
     if (scope === 'WATCH') return [...new Set(wl)];
@@ -197,8 +208,8 @@
     const lastBar = index.length ? MD.iso(index[index.length - 1].time) : U.todayISO();
     const res = {
       at: Date.now(), day: lastBar, forSession: Optimizer.nextSession(), scope, n: syms.length, risk: { capital: risk.capital, maxPositions: risk.maxPositions, riskPct: risk.riskPct, maxWeight: risk.maxWeight },
-      tentative: U.isTradingTime() && lastBar === TD.today(), demo: DataAPI.demo, tuned: tuned ? tuned.date : null,
-      rows, horizons: build(rows, risk),
+      tentative: U.isTradingTime() && lastBar === TD.today(), demo: DataAPI.demo, src: DataAPI.source, tuned: tuned ? tuned.date : null,
+      rows, horizons: build(rows, risk), regime: window.Setups && Setups.regime ? Setups.regime(index) : null, leaders: leaders(rows, index),
     };
     U.store.set('picks', res);
     return res;
@@ -224,7 +235,7 @@
         <button class="btn sm primary" data-pk="run" ${st.running ? 'disabled' : ''}>${U.icon('refresh', 13)} ${st.running ? 'Đang lọc…' : 'Lọc lại'}</button>
         ${res ? (res.tentative
           ? `<span class="muted small">Giá lúc ${hhmm(res.at)} hôm nay · ${res.rows.length}/${res.n} mã</span><span class="tag ref">⏳ tạm tính trong phiên</span>`
-          : `<span class="muted small">Giá đóng cửa ${U.esc(res.day.split('-').reverse().join('/'))} · ${res.rows.length}/${res.n} mã · dùng cho phiên ${U.esc(res.forSession.split('-').reverse().join('/'))}</span>`) : ''}
+          : `<span class="muted small">Giá đóng cửa ${U.esc(res.day.split('-').reverse().join('/'))} · ${res.rows.length}/${res.n} mã · dùng cho phiên ${U.esc(res.forSession.split('-').reverse().join('/'))}${res.src ? ` · nguồn ${U.esc(res.src)}` : ''}</span>`) : ''}
         <label class="muted small pk-auto">Tự lọc lại trong phiên <select class="input sm" data-pk-auto>${[[0, 'Tắt'], [3, '3 phút'], [5, '5 phút'], [10, '10 phút'], [15, '15 phút']].map(([v, l]) => `<option value="${v}" ${(UI.autoCfg().on ? UI.autoCfg().min : 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${res && res.demo ? '<span class="tag ref">dữ liệu mẫu</span>' : ''}
       </div>${prog}`;
@@ -284,10 +295,17 @@
     }
     const near = H.near.length ? `<details class="pk-near" ${k === 'tplus' && !H.picks.length ? 'open' : ''}><summary>${k === 'tplus' ? `Đang có tín hiệu MUA T+ nhưng chưa đạt (${H.near.length})` : `Gần đạt (${H.near.length}) — Hội đồng cho MUA nhưng trượt 1–2 quy tắc`}</summary>
       ${H.near.map((s) => { const x = byS[s].hz[k]; return `<div class="pk-nr" data-open="${s}"><b>${s}</b> <span class="pill up">${k === 'tplus' ? 'T+' : x.score100}</span> <span class="down small">${x.checks.filter((c) => !c.ok && !c.na).map((c) => `✗ ${U.esc(c.label)} (${U.esc(c.txt)})`).join(' · ')}</span></div>`; }).join('')}</details>` : '';
-    return `${head}${tabs}${rules}
+    const G = res.regime; const blocked = G && (G.key === 'down' || G.key === 'rally');
+    const reg = G ? `<div class="pk-reg ${G.cls}"><div class="pk-reg-h"><b>Thị trường chung: ${U.esc(G.label)}</b><span class="muted small">VN-Index ${U.num(G.close, 2)} · MA50 ${U.num(G.s50, 0)} · MA200 ${U.num(G.s200, 0)} · ${G.dd} ngày phân phối/25 phiên (${U.esc(G.day)})</span></div>
+      <div class="small">${U.esc(G.act)}</div>${blocked ? '<div class="muted small">Danh mục trống là do quy tắc bảo vệ vốn theo thị trường chung (chữ "M" của CAN SLIM), không phải lỗi dữ liệu.</div>' : ''}</div>` : '';
+    const LD = (res.leaders || []).filter((x) => byS[x.sym] && byS[x.sym].hz.medium);
+    const lead = LD.length && !H.picks.length ? `<details class="pk-near pk-lead" open><summary>Cổ phiếu dẫn dắt — danh sách chờ mua (${LD.length})</summary>
+      <div class="muted small">Mạnh hơn VN-Index 3 tháng, giá trên MA50 và MA200, cách đỉnh 52 tuần ≤ 25%. Chưa phải điểm mua: chỉ mua khi mã đạt đủ quy tắc${blocked ? ' và thị trường có ngày xác nhận tăng' : ''}.</div>
+      ${LD.map((x) => { const r = byS[x.sym], pl = r.hz.medium.plan; const f = r.hz.medium.checks.filter((c) => !c.ok && !c.na).map((c) => c.label); return `<div class="pk-nr" data-open="${x.sym}"><b>${x.sym}</b> <span class="pill up">RS +${U.num(x.rs, 0)}%</span> <span class="small">${U.price(r.price, x.sym)} · cách đỉnh ${U.pct(x.fromHigh, 0)} · vùng mua TH ${U.price(pl.buyLow)}–${U.price(pl.buyHigh)}, cắt lỗ ${U.price(pl.stop)}, MT1 ${U.price(pl.t1)}</span>${f.length ? `<div class="muted small">Còn thiếu: ${U.esc(f.slice(0, 3).join(' · '))}${f.length > 3 ? ` (+${f.length - 3})` : ''}</div>` : ''}</div>`; }).join('')}</details>` : '';
+    return `${head}${reg}${tabs}${rules}
       <div class="pk-sum"><span style="color:${hz.color}"><b>${hz.label}</b> ${hz.range}</span><span>${H.picks.length} mã đạt${H.extra.length ? ` (+${H.extra.length} mã đạt nhưng vượt số mã tối đa ${res.risk.maxPositions})` : ''}</span><span>Giữ tiền ${U.num(H.cash, 0)}%</span></div>
       ${noStats ? '<div class="note"><b class="ref">Chưa kiểm định mẫu hình</b>: cổng xác suất cao cần kết quả kiểm định (Rà soát → Kiểm định mẫu hình chuyên gia; app tự chạy khi có dữ liệu thật). Trong lúc chờ, danh mục có thể trống.</div>' : ''}
-      ${tNote}${alloc}${list}${near}
+      ${tNote}${alloc}${list}${lead}${near}
       <div class="note">* Số cổ phiếu tính cho vốn ${U.num(cap / 1e6, 0)} triệu (sửa ở Vốn & rủi ro), rủi ro ${res.risk.riskPct}%/lệnh, tối đa ${res.risk.maxWeight}%/mã, làm tròn lô 100. Mua chia 2–3 lần trong vùng mua, đặt cắt lỗ ngay sau khi khớp. Danh mục là gợi ý tự động từ dữ liệu quá khứ, không phải lời khuyên đầu tư.</div>`;
   };
 

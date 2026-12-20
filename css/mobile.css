@@ -162,3 +162,14 @@ body.m .m-views { overflow-x: hidden; }
 .m-install { position: relative; margin: 8px 8px 0; padding: 10px 38px 10px 12px; border-radius: 12px; background: rgba(34, 211, 238, .1); border: 1px solid rgba(34, 211, 238, .45); font-size: 13px; line-height: 1.5; }
 .m-install .ios-share { display: inline-block; padding: 0 5px; border-radius: 5px; background: var(--accent); color: #fff; font-weight: 700; }
 .m-install .icon-btn { position: absolute; top: 6px; right: 6px; }
+
+/* Phân tích chuyên sâu trên điện thoại (dùng lại panels.js) */
+.m-analysis .an-head { padding: 8px 0; border-bottom: 0; }
+.m-analysis .an-title { display: none; }
+.m-analysis .an-tabs { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+.m-analysis .an-tabs::-webkit-scrollbar { display: none; }
+.m-analysis .an-tabs button { flex: 0 0 auto; height: 34px; }
+.m-analysis .an-grid, .m-analysis .an-grid.two { grid-template-columns: 1fr; }
+.m-analysis .toolbar-line { flex-wrap: wrap; gap: 6px; }
+.m-analysis .input.wide { width: 100%; }
+.m-analysis .disclaimer { margin-top: 10px; }

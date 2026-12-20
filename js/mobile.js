@@ -15,8 +15,8 @@
   const CFG = window.APP_CONFIG;
   const SHARED = ['watchlist', 'risk', 'alerts'];
   const VIEWS = [['decide', 'Quyết định', 'target'], ['chart', 'Biểu đồ', 'candle'], ['market', 'Thị trường', 'star'], ['account', 'Tài khoản', 'wallet'], ['more', 'Thêm', 'more']];
-  const SUBS = { market: [['picks', 'Đề xuất mua'], ['watch', 'Theo dõi']], more: [['alerts', 'Cảnh báo'], ['review', 'Rà soát'], ['settings', 'Cài đặt']] };
-  const PARENT = { picks: 'market', watch: 'market', alerts: 'more', review: 'more', settings: 'more' };
+  const SUBS = { market: [['picks', 'Đề xuất mua'], ['watch', 'Theo dõi']], more: [['analysis', 'Phân tích'], ['alerts', 'Cảnh báo'], ['review', 'Rà soát'], ['settings', 'Cài đặt']] };
+  const PARENT = { picks: 'market', watch: 'market', analysis: 'more', alerts: 'more', review: 'more', settings: 'more' };
   const MRES = [['5', '5p'], ['15', '15p'], ['60', '1 giờ'], ['D', 'Ngày'], ['W', 'Tuần']];
   const RLABEL = { '1n': '1 ngày', '5n': '5 ngày', '1t': '1 th', '3t': '3 th', '6t': '6 th', '1y': '1 năm', '5y': '5 năm', all: 'Tất cả' };
   const rangesFor = (res) => (['5', '15', '60'].includes(res) ? ['1n', '5n', '1t', 'all'] : res === 'W' ? ['1y', '5y', 'all'] : ['1t', '3t', '6t', '1y', '5y']);
@@ -153,6 +153,14 @@
       this.render();
       Notify.badge();
     },
+    // Phân tích chuyên sâu như bản máy tính: bộ lọc tín hiệu nhiều mã, tổng quan kỹ thuật, sóng & mô hình,
+    // bối cảnh dòng tiền, lịch sử robot, cơ bản & chuyên gia, Hội đồng Agent (dùng lại js/panels.js)
+    renderAnalysis() {
+      if (!this.on('analysis')) return;
+      if (!this.apanels) this.apanels = new Panels(U.$('#vAnalysis'), this, { tabs: ['scan', 'overview', 'wave', 'context', 'robots', 'fa', 'council'], tabKey: 'mPanelTab', stop: true });
+      if (this.extra) this.apanels.d = this.extra;
+      const y = window.scrollY; this.apanels.render(); window.scrollTo(0, y);
+    },
     renderAccount() { if (this.on('account')) { const y = window.scrollY; U.$('#vAccount').innerHTML = PaperUI.html(this, true); window.scrollTo(0, y); } },
     renderPaper() { this.renderAccount(); },
     renderPicks() { if (this.on('picks')) { const y = window.scrollY; U.$('#vPicks').innerHTML = PicksUI.html(this, true); window.scrollTo(0, y); } },
@@ -200,6 +208,7 @@
       else if (v === 'account') this.renderAccount();
       else if (this.on('picks')) this.renderPicks();
       else if (this.on('watch')) this.renderWatch();
+      else if (this.on('analysis')) this.renderAnalysis();
       else if (this.on('alerts')) this.renderAlerts();
       else if (this.on('review')) this.renderReview();
       else if (this.on('settings')) this.renderSettings();
@@ -369,8 +378,8 @@
       else if (this.lastErr) { cls = 'err'; txt = 'Mất kết nối'; }
       else if (trading) { cls = age <= Math.max(5, +this.state.refresh || 10) * 2.5 ? 'live' : 'stale'; txt = cls === 'live' ? 'Trực tiếp' : 'Đang chờ'; }
       el.className = 'm-live ' + cls;
-      el.innerHTML = `<i></i><span><b>${txt}</b>${this.lastUpdate ? hms(this.lastUpdate) : '--:--:--'}</span>`;
-      el.title = this.lastUpdate ? `Cập nhật lúc ${hms(this.lastUpdate)} (giờ VN)` : '';
+      el.innerHTML = `<i></i><span><b>${txt}</b>${this.lastUpdate ? hms(this.lastUpdate) : '--:--:--'}${!DataAPI.demo && DataAPI.source === 'DNSE' ? ' · DNSE' : ''}</span>`;
+      el.title = this.lastUpdate ? `Cập nhật lúc ${hms(this.lastUpdate)} (giờ VN) · nguồn giá ${DataAPI.source || 'VNDirect'}` : '';
     },
 
     // cơ bản doanh nghiệp (fundamentals.js): tải nền, xong thì chấm lại cổng khuyến nghị
@@ -404,6 +413,7 @@
       DecisionUI.Alerts.check(this, sym, this.decision, true);
       try { Journal.evaluate(sym, ex.daily, this.state.risk); Journal.log(sym, this.decision); } catch (e) { console.warn('journal', e); }
       if (this.on('review')) this.renderReview();
+      if (this.on('analysis') && this.apanels && this.apanels.tab !== 'scan') this.renderAnalysis();
     },
     applyDecision() {
       const d = this.decision, st = this.state;
@@ -666,7 +676,7 @@
           <div class="note"><b>Cài như ứng dụng:</b> iPhone (Safari): nút Chia sẻ → "Thêm vào MH chính". Android (Chrome): menu ⋮ → "Thêm vào màn hình chính".<br>
           ${lan ? `Đang mở qua mạng nội bộ (${U.esc(location.host)}). Máy tính chạy <code>server.py --lan</code> phải bật trong lúc dùng.` : 'Mở trên điện thoại: chạy <code>python3 server.py --lan</code> trên máy tính, rồi mở địa chỉ nó in ra trên điện thoại (cùng mạng Wi-Fi).'}</div></section>
         <section class="card"><h4>${U.icon('info', 14)} Dữ liệu</h4>
-          <div class="kv"><span>Nguồn</span><b>${DataAPI.demo ? '<span class="ref">DỮ LIỆU MẪU</span>' : 'VNDirect (công khai)'}</b></div>
+          <div class="kv"><span>Nguồn</span><b>${DataAPI.demo ? '<span class="ref">DỮ LIỆU MẪU</span>' : `${U.esc(DataAPI.source || 'VNDirect')} (công khai)${DataAPI.source === 'DNSE' ? ' · dự phòng' : ''}`}</b></div>
           <div class="kv"><span>Lần cập nhật cuối</span><b>${this.lastUpdate ? hms(this.lastUpdate) : '—'}</b></div>
           <div class="kv"><span>Sổ khuyến nghị</span><b>${Journal.all().length} dòng</b></div>
           <div class="note">Mọi cài đặt, sổ khuyến nghị và thông số tối ưu lưu trong trình duyệt của máy này. Xoá dữ liệu trình duyệt sẽ mất chúng — nên Xuất cấu hình định kỳ.</div></section>

@@ -238,5 +238,18 @@
     return (b / (sy / m)) * 100;
   };
 
+  // Ngày phân phối của chỉ số theo O'Neil: giảm ≥ 0,2% với khối lượng cao hơn phiên trước, chỉ tính trong 25 phiên
+  // gần nhất và hết hiệu lực khi chỉ số đã đóng cửa cao hơn ngày đó ≥ 5% (trả về mảng số ngày phân phối còn hiệu lực)
+  TA.distDays = (c, v, win = 25, expire = 5) => {
+    const n = c.length; const out = new Array(n).fill(null);
+    const isD = c.map((x, i) => i > 0 && x < c[i - 1] * 0.998 && v[i] > v[i - 1]);
+    for (let i = 1; i < n; i++) {
+      let s = 0, hi = -Infinity;
+      for (let j = i; j > Math.max(0, i - win); j--) { if (isD[j] && hi < c[j] * (1 + expire / 100)) s++; hi = Math.max(hi, c[j]); }
+      out[i] = s;
+    }
+    return out;
+  };
+
   window.TA = TA;
 })();

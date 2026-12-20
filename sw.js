@@ -2,7 +2,7 @@
  * - Ưu tiên mạng: luôn lấy mã mới nhất, chỉ dùng bản lưu khi mất mạng (mở được khung ứng dụng).
  * - Không lưu dữ liệu giá (API ở máy chủ khác không đi qua đây).
  * - Hiện thông báo hệ thống (iPhone cần cách này) và mở lại ứng dụng khi bấm vào thông báo. */
-const CACHE = 'stocklab-v1';
+const CACHE = 'stocklab-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);

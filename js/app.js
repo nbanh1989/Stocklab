@@ -60,6 +60,7 @@
       DataAPI.onStatus((demo) => {
         U.$$('.demo-flag').forEach((e) => e.classList.toggle('hidden', !demo));
         U.$('#demoBanner').classList.toggle('hidden', !demo);
+        const fs = U.$('#footSrc'); if (fs) fs.textContent = demo ? 'VNDirect/DNSE — đang lỗi, dùng DỮ LIỆU MẪU' : DataAPI.source === 'DNSE' ? 'DNSE (dự phòng, VNDirect đang lỗi)' : 'VNDirect';
         if (!demo && this.decisionLocked) this.recomputeDecision();
       });
       DataAPI.loadAllStocks();

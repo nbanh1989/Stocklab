@@ -37,6 +37,8 @@ window.APP_CONFIG = {
   api: {
     dchart: 'https://dchart-api.vndirect.com.vn/dchart',
     finfo: 'https://api-finfo.vndirect.com.vn/v4',
+    // nguồn nến dự phòng khi VNDirect lỗi (tự chuyển, ghi rõ nguồn trên màn hình)
+    dnse: 'https://services.entrade.com.vn/chart-api/v2/ohlcs',
   },
   // 'auto'  : gọi thẳng API, lỗi thì thử qua proxy (khi chạy bằng server.py)
   // 'always': luôn đi qua proxy của server.py

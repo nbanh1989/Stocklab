@@ -59,19 +59,40 @@
 
   const isNetErr = (e) => e && (e.name === 'TypeError' || e.name === 'AbortError' || (e.http && e.http >= 500));
 
-  // Thử dữ liệu thật; lỗi mạng -> dùng dữ liệu mẫu (nếu cho phép)
-  async function live(fn, demoFn) {
+  // Thử dữ liệu thật; lỗi mạng -> dùng dữ liệu mẫu (nếu cho phép).
+  // Chỉ nguồn GIÁ (core) mới quyết định chế độ dữ liệu mẫu. API phụ (P/E, BCTC, khối ngoại...) lỗi thì trả về
+  // rỗng (empty) chứ không bật cả ứng dụng sang dữ liệu mẫu — trước đây 1 lệnh gọi phụ bị chậm cũng khoá khuyến nghị.
+  async function live(fn, demoFn, core = false, empty) {
     if (D.demo && Date.now() - lastFail < 60000) return demoFn();
     try {
       const r = await fn();
-      if (D.demo) { D.demo = false; emit(); }
+      if (core && D.demo) { D.demo = false; emit(); }
       return r;
     } catch (e) {
-      if (!CFG.allowDemoData || !isNetErr(e)) throw e;
+      if (!isNetErr(e)) throw e;
+      if (!core) { if (D.demo) return demoFn(); if (empty !== undefined) return typeof empty === 'function' ? empty() : empty; throw e; }
+      if (!CFG.allowDemoData) throw e;
       lastFail = Date.now();
-      if (!D.demo) { D.demo = true; emit(); }
+      if (!D.demo) { D.demo = true; D.source = 'mẫu'; emit(); }
       return demoFn();
     }
+  }
+  D.source = 'VNDirect';
+  const setSrc = (name) => { if (D.source !== name) { D.source = name; emit(); } };
+
+  // Nguồn giá dự phòng: API nến công khai của DNSE (Entrade). Trả về cùng dạng với dchart của VNDirect.
+  const DNSE_RES = { '1': '1', '5': '5', '15': '15', '60': '1H', D: '1D' };
+  async function dnseHistory(symbol, res, from, to) {
+    const kind = U.isIndex(symbol) ? 'index' : 'stock';
+    const url = `${CFG.api.dnse || 'https://services.entrade.com.vn/chart-api/v2/ohlcs'}/${kind}?from=${from}&to=${to}&symbol=${encodeURIComponent(symbol)}&resolution=${DNSE_RES[res] || '1D'}`;
+    const j = await getJSON(url);
+    if (!j || !Array.isArray(j.t) || !j.t.length) return { s: 'no_data', t: [] };
+    // đơn vị giá: dchart tính theo nghìn đồng; nếu nguồn trả theo đồng thì đổi về nghìn
+    const cs = j.c.filter((x) => x != null).slice(-20).sort((a, b) => a - b); const med = cs[cs.length >> 1] || 0;
+    const k = kind === 'stock' && med > 500 ? 1000 : 1;
+    const sc = (a) => (a || []).map((x) => (x == null ? x : x / k));
+    const t = res === 'D' ? j.t.map((x) => x - (x % 86400)) : j.t;
+    return { s: 'ok', t, o: sc(j.o), h: sc(j.h), l: sc(j.l), c: sc(j.c), v: j.v || [] };
   }
 
   const F = () => CFG.api.finfo;
@@ -131,7 +152,13 @@
     const now = Math.floor(Date.now() / 1000);
     const from = opts.from || (spec.days ? now - spec.days * 86400 : 946684800);
     const url = `${CFG.api.dchart}/history?resolution=${spec.api}&symbol=${encodeURIComponent(symbol)}&from=${from}&to=${now + 86400}`;
-    const j = await live(() => getJSON(url, opts.ttl || 0), () => Demo.history(symbol, spec.api, from, now));
+    const j = await live(async () => {
+      let e0 = null;
+      if (D.source !== 'DNSE' || Date.now() - (D._dnseAt || 0) > 10 * 60e3) {
+        try { const r = await getJSON(url, opts.ttl || 0); if (r && (r.s === 'ok' || r.s === 'no_data')) { if (r.s === 'ok') setSrc('VNDirect'); return r; } } catch (e) { e0 = e; }
+      }
+      try { const r = await dnseHistory(symbol, spec.api, from, now + 86400); if (r.s === 'ok') { D._dnseAt = Date.now(); setSrc('DNSE'); } return r; } catch (e) { throw e0 || e; }
+    }, () => Demo.history(symbol, spec.api, from, now), true);
     let bars = parseHistory(j, symbol, spec.api !== 'D');
     if (spec.agg) bars = aggregate(bars, spec.agg);
     return bars;
@@ -149,6 +176,12 @@
     };
   }
 
+  // Giá hiện tại tính từ nến ngày khi API bảng giá lỗi (không có trần/sàn chính xác: ước theo biên độ sàn)
+  async function candleQuote(symbol) {
+    const q = await indexQuote(symbol); if (!q) return null;
+    const band = 0.07; const r = q.ref;
+    return { ...q, ceil: r ? Math.floor((r * (1 + band)) / 50) * 50 : null, floor: r ? Math.ceil((r * (1 - band)) / 50) * 50 : null, estimated: true };
+  }
   // Chỉ số: lấy từ 2 nến ngày gần nhất
   async function indexQuote(symbol) {
     const bars = await D.candles(symbol, 'D', { from: Math.floor(Date.now() / 1000) - 20 * 86400, ttl: 15 });
@@ -161,9 +194,10 @@
     symbol = symbol.toUpperCase();
     if (U.isIndex(symbol)) return indexQuote(symbol);
     const url = `${F()}/stock_prices?sort=date:desc&q=code:${symbol}&size=1`;
-    const j = await live(() => getJSON(url, 10), () => Demo.quote(symbol));
+    const j = await live(() => getJSON(url, 10), () => Demo.quote(symbol), false, null);
     const x = j && j.data && j.data[0];
-    return x ? mapQuote(x) : null;
+    if (x) return mapQuote(x);
+    return candleQuote(symbol); // API giá hiện tại lỗi: tính từ nến ngày (nguồn dự phòng)
   };
 
   D.quotes = async (symbols) => {
@@ -175,8 +209,9 @@
       const part = stk.slice(i, i + 40);
       const url = `${F()}/stock_prices?sort=date:desc&q=code:${part.join(',')}~date:gte:${isoDaysAgo(12)}&size=${part.length * 10}`;
       try {
-        const j = await live(() => getJSON(url, 10), () => ({ data: part.map((s) => Demo.quote(s).data[0]) }));
-        for (const x of (j.data || [])) if (!out[x.code]) out[x.code] = mapQuote(x);
+        const j = await live(() => getJSON(url, 10), () => ({ data: part.map((s) => Demo.quote(s).data[0]) }), false, null);
+        if (j) { for (const x of (j.data || [])) if (!out[x.code]) out[x.code] = mapQuote(x); }
+        else await Promise.all(part.map(async (s) => { try { const q = await candleQuote(s); if (q) out[s] = q; } catch (e) { /* bỏ qua */ } }));
       } catch (e) { console.warn('quotes', e); }
     }
     return out;
@@ -185,7 +220,7 @@
   /* ---------- Khối ngoại ---------- */
   D.foreign = async (symbol, size = 30) => {
     const url = `${F()}/foreigns?q=code:${symbol}&sort=tradingDate:desc&size=${size}`;
-    const j = await live(() => getJSON(url, 60), () => Demo.foreign(symbol, size));
+    const j = await live(() => getJSON(url, 60), () => Demo.foreign(symbol, size), false, { data: [] });
     return (j.data || []).map((x) => ({
       date: x.tradingDate, buyVol: x.buyVol, sellVol: x.sellVol, netVol: x.netVol,
       buyVal: x.buyVal, sellVal: x.sellVal, netVal: x.netVal, totalRoom: x.totalRoom, currentRoom: x.currentRoom,
@@ -196,7 +231,7 @@
   const RATIO_CODES = ['PRICE_TO_EARNINGS', 'PRICE_TO_BOOK', 'MARKETCAP', 'EPS_TR', 'BVPS_CR'];
   D.ratios = async (symbol) => {
     const url = `${F()}/ratios/latest?filter=ratioCode:${RATIO_CODES.join(',')}&where=code:${symbol}&order=reportDate&fields=ratioCode,value`;
-    const j = await live(() => getJSON(url, 600), () => Demo.ratios(symbol));
+    const j = await live(() => getJSON(url, 600), () => Demo.ratios(symbol), false, { data: [] });
     const m = {}; (j.data || []).forEach((x) => { m[x.ratioCode] = x.value; });
     return { pe: m.PRICE_TO_EARNINGS, pb: m.PRICE_TO_BOOK, marketCap: m.MARKETCAP, eps: m.EPS_TR, bvps: m.BVPS_CR };
   };
@@ -204,7 +239,7 @@
   // Lịch sử P/E hoặc P/B theo ngày -> [{time, value}] tăng dần
   D.ratioHistory = async (symbol, code) => {
     const url = `${F()}/ratios?q=code:${symbol}~ratioCode:${code}&sort=reportDate:desc&size=4000&fields=reportDate,value`;
-    const j = await live(() => getJSON(url, 3600), () => Demo.ratioHistory(symbol, code));
+    const j = await live(() => getJSON(url, 3600), () => Demo.ratioHistory(symbol, code), false, { data: [] });
     return (j.data || []).filter((x) => x.value != null && isFinite(x.value))
       .map((x) => ({ time: isoToTs(x.reportDate), value: x.value })).sort((a, b) => a.time - b.time);
   };
@@ -246,7 +281,7 @@
       js.forEach((j) => (j.data || []).forEach((x) => { if (!FA_KEEP_SET.has(x.ratioCode) || x.value == null || !isFinite(x.value)) return; const i = dates.indexOf(String(x.reportDate).slice(0, 10)); if (i >= 0) Q[i][x.ratioCode] = x.value; }));
       if (!Object.keys(L).length && !Object.keys(Q[0]).length) return null;
       return { sym: symbol, at: Date.now(), d0, dates, L, Q };
-    }, () => Demo.fundamentals(symbol));
+    }, () => Demo.fundamentals(symbol), false, null);
   };
   // Lợi nhuận ròng & doanh thu 12 quý gần nhất (cho biểu đồ cột)
   D.faHistory = async (symbol, d0) => {
@@ -257,24 +292,24 @@
       const m = {};
       (j.data || []).forEach((x) => { const d = String(x.reportDate).slice(0, 10); (m[d] = m[d] || { date: d })[x.ratioCode === 'NET_PROFIT_QR' ? 'np' : 'rev'] = x.value; });
       return Object.values(m).sort((a, b) => (a.date < b.date ? -1 : 1));
-    }, () => Demo.faHistory(symbol, d0));
+    }, () => Demo.faHistory(symbol, d0), false, []);
   };
 
   /* ---------- Thông tin doanh nghiệp, sự kiện ---------- */
   D.stockInfo = async (symbol) => {
     if (U.isIndex(symbol)) return { code: symbol, floor: 'INDEX', shortName: symbol, companyName: 'Chỉ số ' + symbol };
     const url = `${F()}/stocks?q=code:${symbol}`;
-    const j = await live(() => getJSON(url, 3600), () => Demo.stockInfo(symbol));
+    const j = await live(() => getJSON(url, 3600), () => Demo.stockInfo(symbol), false, { data: [] });
     return (j.data && j.data[0]) || null;
   };
   D.profile = async (symbol) => {
     const url = `${F()}/company_profiles?q=code:${symbol}`;
-    const j = await live(() => getJSON(url, 3600), () => ({ data: [] }));
+    const j = await live(() => getJSON(url, 3600), () => ({ data: [] }), false, { data: [] });
     return (j.data && j.data[0]) || null;
   };
   D.events = async (symbol) => {
     const url = `${F()}/events?q=code:${symbol}&sort=effectiveDate:desc&size=60`;
-    const j = await live(() => getJSON(url, 3600), () => ({ data: [] }));
+    const j = await live(() => getJSON(url, 3600), () => ({ data: [] }), false, { data: [] });
     // bỏ bản ghi tiếng Anh và các ngày sai (quá xa trong tương lai)
     const limit = new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10);
     return (j.data || []).filter((x) => (!x.locale || x.locale === 'VN') && (x.effectiveDate || x.disclosureDate || '') <= limit);
@@ -282,7 +317,7 @@
   D.indexMembers = async (indexCode) => {
     const url = `${F()}/stocks?q=indexCode:${indexCode}&size=200&fields=code`;
     try {
-      const j = await live(() => getJSON(url, 3600), () => ({ data: CFG.vn30Fallback.map((code) => ({ code })) }));
+      const j = await live(() => getJSON(url, 3600), () => ({ data: CFG.vn30Fallback.map((code) => ({ code })) }), false, { data: [] });
       const list = (j.data || []).map((x) => x.code);
       return list.length ? list.sort() : CFG.vn30Fallback;
     } catch (e) { return CFG.vn30Fallback; }

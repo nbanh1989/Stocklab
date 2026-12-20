@@ -207,23 +207,25 @@
   const row = (k, v, cls = '') => `<div class="kv"><span>${k}</span><b class="${cls}">${v}</b></div>`;
 
   class Panels {
-    constructor(root, app) {
-      this.root = root; this.app = app;
-      this.tab = U.store.get('panelTabV2', 'council');
+    constructor(root, app, opt = {}) {
+      this.root = root; this.app = app; this.opt = opt;
+      const TB = opt.tabs ? TABS.filter((t) => opt.tabs.includes(t[0])) : TABS; this.key = opt.tabKey || 'panelTabV2';
+      this.tab = U.store.get(this.key, opt.tabs ? opt.tabs[0] : 'council'); if (!TB.some((t) => t[0] === this.tab)) this.tab = TB[0][0];
       this.pivotKind = 'classic';
       this.waveMult = 3;
       this.scanRows = null; this.scanSort = { k: 'score', dir: -1 };
       root.innerHTML = `
         <div class="an-head">
           <div class="an-title">PHÂN TÍCH MÃ <span class="badge sym"></span></div>
-          <div class="an-tabs">${TABS.map(([id, label, ic]) => `<button data-tab="${id}">${U.icon(ic, 13)} ${label}</button>`).join('')}</div>
+          <div class="an-tabs">${TB.map(([id, label, ic]) => `<button data-tab="${id}">${U.icon(ic, 13)} ${label}</button>`).join('')}</div>
         </div>
         <div class="an-body"></div>
         <div class="disclaimer">${U.icon('info', 13)} <span><b>Lưu ý:</b> Tín hiệu, mô hình, sóng và khuyến nghị ở đây được máy tính tự động từ dữ liệu giá quá khứ, không phải khuyến nghị mua/bán. Hãy tự kiểm tra trước khi ra quyết định.</span></div>`;
       this.body = U.$('.an-body', root);
-      U.$('.an-tabs', root).onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { this.tab = b.dataset.tab; U.store.set('panelTabV2', this.tab); this.render(); } };
-      root.addEventListener('click', (e) => this.onClick(e));
-      root.addEventListener('change', (e) => this.onChange(e));
+      U.$('.an-tabs', root).onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { this.tab = b.dataset.tab; U.store.set(this.key, this.tab); this.render(); } };
+      // opt.stop: trên điện thoại, không để sự kiện lọt lên bộ xử lý chung của mobile.js (tránh xử lý 2 lần)
+      root.addEventListener('click', (e) => { this.onClick(e); if (opt.stop) e.stopPropagation(); });
+      root.addEventListener('change', (e) => { this.onChange(e); if (opt.stop) e.stopPropagation(); });
     }
 
     setData(d) { this.d = d; this.render(); }

@@ -145,9 +145,31 @@
   // Phiên phân phối của VN-Index trong 25 phiên gần nhất (O'Neil)
   function marketDist(index) {
     if (!index || index.length < 30) return null;
-    const n = index.length; let s = 0;
-    for (let i = n - 25; i < n; i++) if (index[i].close < index[i - 1].close * 0.998 && index[i].volume > index[i - 1].volume) s++;
-    return s;
+    const d = TA.distDays(index.map((b) => b.close), index.map((b) => b.volume));
+    return d[d.length - 1];
+  }
+
+  // Trạng thái thị trường chung (chữ "M" của CAN SLIM) + điều kiện mở lại mua mới:
+  // ngày xác nhận xu hướng tăng (follow-through day) = từ phiên thứ 4 của nhịp hồi, VN-Index tăng ≥ 1,2%
+  // với khối lượng cao hơn phiên trước, và chưa thủng đáy của nhịp hồi.
+  function regime(index) {
+    if (!index || index.length < 210) return null;
+    const c = index.map((b) => b.close), v = index.map((b) => b.volume), n = c.length, i = n - 1;
+    const s50 = TA.sma(c, 50)[i], s200 = TA.sma(c, 200)[i], dd = marketDist(index);
+    // đáy gần nhất trong 40 phiên
+    let L = n - 40; for (let j = n - 40; j < n; j++) if (c[j] <= c[L]) L = j;
+    let ftd = null;
+    for (let j = L + 3; j < n; j++) if (c[j] >= c[j - 1] * 1.012 && v[j] > v[j - 1]) { ftd = j; break; }
+    const hi40 = Math.max(...c.slice(n - 40)); const off = (c[i] / hi40 - 1) * 100; const fromLow = (c[i] / c[L] - 1) * 100;
+    const day = (k) => new Date(index[k].time * 1000).toISOString().slice(0, 10).split('-').reverse().join('/');
+    let key, label, cls, act;
+    if (c[i] > s50 && s50 > s200 && dd <= 4) { key = 'up'; label = 'Xu hướng tăng xác nhận'; cls = 'up'; act = 'Được mua mới theo đúng quy tắc, tỷ trọng đầy đủ.'; }
+    else if (c[i] > s50 && dd <= 5) { key = 'pressure'; label = 'Tăng nhưng còn áp lực'; cls = 'ref'; act = 'Chỉ mua mã dẫn dắt đạt đủ quy tắc, tỷ trọng giảm.'; }
+    else if (dd >= 6) { key = 'down'; label = 'Thị trường điều chỉnh, phân phối dồn dập'; cls = 'down'; act = `VN-Index có ${dd} ngày phân phối trong 25 phiên: không mua mới, siết cắt lỗ mã đang nắm. Mở lại khi số ngày phân phối về ≤ 5 và có ngày xác nhận tăng (tăng ≥ 1,2% với khối lượng cao hơn phiên trước, từ phiên thứ 4 của nhịp hồi).`; }
+    else if (ftd != null && ftd >= n - 25 && c[i] > c[L]) { key = 'ftd'; label = 'Vừa có ngày xác nhận tăng'; cls = 'ref'; act = `Ngày xác nhận ${day(ftd)}: được mua thăm dò mã dẫn dắt (≤ 1/2 tỷ trọng), dừng ngay nếu VN-Index thủng ${U.num(c[L], 0)}.`; }
+    else if (L < n - 1 && L > n - 40 && fromLow > 0) { key = 'rally'; label = 'Đang hồi, chờ ngày xác nhận'; cls = 'down'; act = `Chưa mua mới. Chờ từ phiên thứ 4 của nhịp hồi có phiên VN-Index tăng ≥ 1,2% với khối lượng cao hơn phiên trước (đáy nhịp hồi ${U.num(c[L], 0)} ngày ${day(L)}).`; }
+    else { key = 'down'; label = 'Thị trường điều chỉnh'; cls = 'down'; act = 'Không mua mới; ưu tiên giữ tiền, siết cắt lỗ mã đang nắm. Theo dõi danh sách dẫn dắt để mua khi thị trường xác nhận tăng.'; }
+    return { key, label, cls, act, close: c[i], s50, s200, dd, low: c[L], lowDay: day(L), ftd: ftd != null ? day(ftd) : null, off, fromLow, day: day(i) };
   }
 
   /* --------------------- kiểm định trên lịch sử --------------------- */
@@ -182,12 +204,17 @@
   async function validate({ symbols, onProgress, risk } = {}) {
     const fee = ((risk && risk.feePct) || 0.15) / 100, tax = ((risk && risk.taxPct) || 0.1) / 100;
     const index = await MD.daily('VNINDEX', { years: 11, minFresh: 3600 });
-    const acc = {}; const base = { short: { all: blank(), b1: blank(), b0: blank() }, medium: { all: blank(), b1: blank(), b0: blank() }, long: { all: blank(), b1: blank(), b0: blank() } };
-    const sbase = { short: blank(), medium: blank(), long: blank() }; const per = {};
+    // Lưu tiến độ sau mỗi mã: điện thoại tắt app giữa chừng thì lần mở sau chạy tiếp, không làm lại từ đầu
+    const key = symbols.join(','); const ck = U.store.get('setupRunCk', null);
+    const resume = ck && ck.ver === STATS_VER && ck.key === key && Date.now() - ck.at < 3 * 86400e3 ? ck : null;
+    let acc = {}; let base = { short: { all: blank(), b1: blank(), b0: blank() }, medium: { all: blank(), b1: blank(), b0: blank() }, long: { all: blank(), b1: blank(), b0: blank() } };
+    let sbase = { short: blank(), medium: blank(), long: blank() }; let per = {}; const done = new Set();
     LIST.forEach((s) => { acc[s.id] = { all: blank(), b1: blank(), b0: blank() }; });
+    if (resume) { ({ acc, base, sbase, per } = resume); resume.done.forEach((x) => done.add(x)); LIST.forEach((s) => { if (!acc[s.id]) acc[s.id] = { all: blank(), b1: blank(), b0: blank() }; }); }
     let k = 0;
     for (const sym of symbols) {
       k++; if (onProgress) onProgress(`Kiểm định mẫu hình ${sym}`, k, symbols.length);
+      if (done.has(sym)) continue;
       let bars; try { bars = await MD.daily(sym, { years: 11, minFresh: 3600 }); } catch (e) { continue; }
       if (!bars || bars.length < 300) continue;
       const { X, ev } = detect(bars, index);
@@ -203,6 +230,8 @@
         }
         if (ps.n) per[sym][s.id] = { n: ps.n, win: (ps.w / ps.n) * 100 };
       }
+      done.add(sym);
+      U.store.set('setupRunCk', { ver: STATS_VER, key, at: (resume && resume.at) || Date.now(), done: [...done], acc, base, sbase, per });
       if (k % 2 === 0) await new Promise((r) => setTimeout(r, 0));
     }
     const B = Object.fromEntries(Object.entries(base).map(([hz, x]) => [hz, { all: fin(x.all), b1: fin(x.b1), b0: fin(x.b0) }]));
@@ -213,7 +242,7 @@
       stats[s.id] = { all: fin(acc[s.id].all, bAll), b1: fin(acc[s.id].b1, s.side === 'buy' ? B[s.hz].b1.win : bAll), b0: fin(acc[s.id].b0, s.side === 'buy' ? B[s.hz].b0.win : bAll) };
     }
     const res = { ver: STATS_VER, date: U.todayISO(), at: Date.now(), symbols: symbols.length, base: B, sellBase: SB, stats, per };
-    U.store.set('setupStats', res);
+    U.store.set('setupStats', res); U.store.set('setupRunCk', null);
     return res;
   }
 
@@ -348,7 +377,7 @@
   UI.auto = (app) => {
     const st = U.store.get('setupStats', null);
     if (DataAPI.demo || (st && st.ver === STATS_VER && Date.now() - st.at < 7 * 86400e3) || (app.setupRun && app.setupRun.running) || UI._auto) return;
-    UI._auto = true; setTimeout(() => UI.run(app), 15000);
+    UI._auto = true; setTimeout(() => UI.run(app), 4000);
   };
 
   // tín hiệu trên biểu đồ (robot "Mẫu hình chuyên gia")
@@ -358,6 +387,6 @@
     return out.sort((a, b) => a.i - b.i);
   }
 
-  window.Setups = { LIST, BY, HZ, CFG_DEF, detect, scan, gate, validate, evidence, marketDist, chartEvents, cfg, winNeed };
+  window.Setups = { LIST, BY, HZ, CFG_DEF, detect, scan, gate, validate, evidence, marketDist, regime, chartEvents, cfg, winNeed };
   window.SetupsUI = UI;
 })();

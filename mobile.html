@@ -17,8 +17,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=20261215h">
-  <link rel="stylesheet" href="css/mobile.css?v=20261215h">
+  <link rel="stylesheet" href="css/style.css?v=20261220a">
+  <link rel="stylesheet" href="css/mobile.css?v=20261220a">
 </head>
 <body class="m">
   <!-- Thanh trên: tên, ô tìm mã, đèn trạng thái thời gian thực -->
@@ -31,7 +31,7 @@
     <button class="icon-btn bell" id="mBell" aria-label="Cảnh báo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="hidden" data-alert-badge>0</span></button>
     <div class="m-live" id="mLive"><i></i><span><b>…</b>--:--:--</span></div>
   </header>
-  <div id="mDemo" class="m-demo hidden">Đang dùng <b>DỮ LIỆU MẪU</b> — chưa kết nối được nguồn giá nên khuyến nghị bị khoá. Kiểm tra mạng rồi kéo xuống / mở lại ứng dụng.</div>
+  <div id="mDemo" class="m-demo hidden">Đang dùng <b>DỮ LIỆU MẪU</b> — chưa kết nối được nguồn giá (VNDirect và nguồn dự phòng DNSE) nên khuyến nghị bị khoá. Kiểm tra mạng rồi kéo xuống / mở lại ứng dụng.</div>
   <div id="mInstall" class="m-install hidden">
     <b>Cài Stock Lab như một app:</b> bấm nút <span class="ios-share" aria-label="Chia sẻ">⬆︎</span> <b>Chia sẻ</b> ở thanh dưới của Safari → <b>Thêm vào MH chính</b> → <b>Thêm</b>. Sau đó mở bằng biểu tượng trên màn hình chính.
     <button class="icon-btn xs" data-m="install-x" aria-label="Ẩn hướng dẫn">✕</button>
@@ -58,6 +58,7 @@
     <section class="m-view hidden" data-view="account" id="vAccount"></section>
     <section class="m-view hidden" data-view="more" id="vMore">
       <div class="seg m-sub" data-sub="more"></div>
+      <div id="vAnalysis" data-subview="analysis" class="m-analysis"></div>
       <div id="vAlerts" data-subview="alerts"></div>
       <div id="vReview" data-subview="review"></div>
       <div id="vSettings" data-subview="settings"></div>
@@ -67,28 +68,29 @@
   <!-- Thanh điều hướng dưới -->
   <nav class="m-nav" id="mNav"></nav>
 
-  <script src="vendor/lightweight-charts.standalone.production.js?v=20261215h"></script>
-  <script src="js/config.js?v=20261215h"></script>
-  <script src="js/utils.js?v=20261215h"></script>
-  <script src="js/sync.js?v=20261215h"></script>
-  <script src="js/data.js?v=20261215h"></script>
-  <script src="js/market.js?v=20261215h"></script>
-  <script src="js/indicators.js?v=20261215h"></script>
-  <script src="js/signals.js?v=20261215h"></script>
-  <script src="js/agents.js?v=20261215h"></script>
-  <script src="js/setups.js?v=20261215h"></script>
-  <script src="js/fundamentals.js?v=20261215h"></script>
-  <script src="js/optimizer.js?v=20261215h"></script>
-  <script src="js/journal.js?v=20261215h"></script>
-  <script src="js/screener.js?v=20261215h"></script>
-  <script src="js/paper.js?v=20261215h"></script>
-  <script src="js/notify.js?v=20261215h"></script>
-  <script src="js/registry.js?v=20261215h"></script>
-  <script src="js/drawings.js?v=20261215h"></script>
-  <script src="js/chart.js?v=20261215h"></script>
-  <script src="js/decision.js?v=20261215h"></script>
-  <script src="js/review.js?v=20261215h"></script>
-  <script src="js/paperui.js?v=20261215h"></script>
-  <script src="js/mobile.js?v=20261215h"></script>
+  <script src="vendor/lightweight-charts.standalone.production.js?v=20261220a"></script>
+  <script src="js/config.js?v=20261220a"></script>
+  <script src="js/utils.js?v=20261220a"></script>
+  <script src="js/sync.js?v=20261220a"></script>
+  <script src="js/data.js?v=20261220a"></script>
+  <script src="js/market.js?v=20261220a"></script>
+  <script src="js/indicators.js?v=20261220a"></script>
+  <script src="js/signals.js?v=20261220a"></script>
+  <script src="js/agents.js?v=20261220a"></script>
+  <script src="js/setups.js?v=20261220a"></script>
+  <script src="js/fundamentals.js?v=20261220a"></script>
+  <script src="js/optimizer.js?v=20261220a"></script>
+  <script src="js/journal.js?v=20261220a"></script>
+  <script src="js/screener.js?v=20261220a"></script>
+  <script src="js/paper.js?v=20261220a"></script>
+  <script src="js/notify.js?v=20261220a"></script>
+  <script src="js/registry.js?v=20261220a"></script>
+  <script src="js/drawings.js?v=20261220a"></script>
+  <script src="js/chart.js?v=20261220a"></script>
+  <script src="js/decision.js?v=20261220a"></script>
+  <script src="js/panels.js?v=20261220a"></script>
+  <script src="js/review.js?v=20261220a"></script>
+  <script src="js/paperui.js?v=20261220a"></script>
+  <script src="js/mobile.js?v=20261220a"></script>
 </body>
 </html>
