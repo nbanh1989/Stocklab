@@ -653,7 +653,8 @@ details.card > summary { cursor: pointer; }
 .pb-flash-up { animation: pbUp 1.2s ease-out; } .pb-flash-down { animation: pbDown 1.2s ease-out; }
 
 /* Menu cấp trên 4 nhóm (máy tính) */
-.top-nav { display: flex; gap: 4px; margin-left: 14px; }
+.top-nav { display: flex; gap: 2px; margin-left: 10px; flex-shrink: 0; }
+.top-nav button { white-space: nowrap; padding: 0 10px; }
 .top-nav button, .an-groups button { height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid transparent; background: transparent; font: 700 13px var(--mono); color: var(--ink2); cursor: pointer; }
 .top-nav button:hover, .an-groups button:hover { background: var(--hover); }
 .top-nav button.on, .an-groups button.on { color: var(--gold); border-color: rgba(245, 158, 11, .5); background: rgba(245, 158, 11, .1); }
