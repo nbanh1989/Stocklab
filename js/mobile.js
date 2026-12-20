@@ -157,7 +157,7 @@
     // bối cảnh dòng tiền, lịch sử robot, cơ bản & chuyên gia, Hội đồng Agent (dùng lại js/panels.js)
     renderAnalysis() {
       if (!this.on('analysis')) return;
-      if (!this.apanels) this.apanels = new Panels(U.$('#vAnalysis'), this, { tabs: ['scan', 'overview', 'wave', 'context', 'robots', 'fa', 'council'], tabKey: 'mPanelTab', stop: true });
+      if (!this.apanels) this.apanels = new Panels(U.$('#vAnalysis'), this, { tabs: ['scan', 'mtf', 'overview', 'wave', 'context', 'robots', 'fa', 'council'], tabKey: 'mPanelTab', stop: true });
       if (this.extra) this.apanels.d = this.extra;
       const y = window.scrollY; this.apanels.render(); window.scrollTo(0, y);
     },
@@ -236,6 +236,16 @@
 
     bindViews() {
       const main = U.$('#mMain');
+      // Vuốt trái/phải trên màn Quyết định: chuyển mã theo thứ tự danh mục theo dõi (như FireAnt)
+      const dv = U.$('#vDecide'); let t0 = null;
+      dv.addEventListener('touchstart', (e) => { const t = e.touches[0]; t0 = e.touches.length === 1 && !e.target.closest('.scroll, input, select, textarea, .m-mini, svg') ? { x: t.clientX, y: t.clientY, at: Date.now() } : null; }, { passive: true });
+      dv.addEventListener('touchend', (e) => {
+        if (!t0) return; const t = e.changedTouches[0]; const dx = t.clientX - t0.x, dy = t.clientY - t0.y; const fast = Date.now() - t0.at < 700; t0 = null;
+        if (!fast || Math.abs(dx) < 70 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+        const list = (this.state.watchlist || []).length ? this.state.watchlist : this.state.recent || []; if (list.length < 2) return;
+        const i = list.indexOf(this.state.symbol); const j = i < 0 ? 0 : (i + (dx < 0 ? 1 : -1) + list.length) % list.length;
+        this.openSymbol(list[j], 'decide'); U.toast(`${list[j]} · ${j + 1}/${list.length}`, 'ok', 900);
+      }, { passive: true });
       main.addEventListener('click', (e) => {
         const sv = e.target.closest('[data-subv]'); if (sv) { this.show(sv.dataset.subv); return; }
         if (e.target.closest('[data-rv]')) { ReviewUI.onClick(this, e); return; }
@@ -487,8 +497,16 @@
         ${bars && bars.length > 20 ? `<section class="card m-mini">${miniChart(bars, h, st.symbol)}
           <div class="m-mini-foot"><span class="muted small">${h ? `Kế hoạch ${h.label}: <b class="up">MT</b> · <b class="accent">vùng mua</b> · <b class="down">CL</b>` : '90 phiên gần nhất'}</span>
           <button class="btn xs ghost" data-m="chart">${U.icon('candle', 13)} Biểu đồ đầy đủ</button></div></section>` : ''}
-        <div class="m-panel">${DecisionUI.panel(this)}</div>`;
+        ${bars && bars.length > 60 && !U.isIndex(st.symbol) ? `<section class="card"><h4>${U.icon('layers', 14)} Đa khung thời gian</h4>${MTF.html(MTF.cache[st.symbol] && MTF.cache[st.symbol].r)}</section>` : ''}
+        <div class="m-panel">${DecisionUI.panel(this)}</div>
+        ${!U.isIndex(st.symbol) ? `<section class="card"><h4>${U.icon('calendar', 14)} Tin tức & sự kiện</h4>${MTF.newsHtml(MTF.news[st.symbol])}</section>` : ''}
+        <div class="m-swipe-hint">Vuốt trái/phải để chuyển mã theo danh mục theo dõi</div>`;
       el.scrollTop = sc;
+      if (bars && bars.length > 60 && !U.isIndex(st.symbol)) {
+        const sym = st.symbol; const again = () => { if (this.state.symbol === sym && this.on('decide')) this.renderDecide(); };
+        if (!MTF.cache[sym] && this._mtfAsk !== sym) { this._mtfAsk = sym; MTF.load(sym, bars).then(again); }
+        if (!MTF.news[sym] && this._nwAsk !== sym) { this._nwAsk = sym; MTF.loadNews(sym).then(again); }
+      }
     },
 
     /* ============================ MÀN BIỂU ĐỒ ============================ */
@@ -583,7 +601,7 @@
       const q = this.quotes[s]; const bars = this.wlBars[s];
       if (bars && bars.length > 1) {
         const b = bars[bars.length - 1];
-        if (!q || ISO(b.time) > (q.date || '')) { const r = bars[bars.length - 2].close; return { close: b.close, change: b.close - r, pct: ((b.close / r) - 1) * 100 }; }
+        if (!q || ISO(b.time) > (q.date || '')) { const r = bars[bars.length - 2].close; return { close: b.close, ref: r, change: b.close - r, pct: ((b.close / r) - 1) * 100, volume: b.volume }; }
       }
       return q || null;
     },
@@ -601,11 +619,11 @@
           const buyH = hz.filter((h) => h.cls === 'up'); const tp = (this.wlT || {})[s];
           return `<div class="m-wrow" data-open="${s}">
             <div class="m-w1"><b>${s}</b>${buyH.length ? `<small class="up">${buyH.map((h) => h.abbr).join('·')} mua</small>` : ''}</div>
-            <div class="m-w2 ${q ? U.cls(q.change) : ''}"><b>${q ? U.price(q.close, s) : '…'}</b><small>${q ? U.pct(q.pct) : ''}</small></div>
+            <div class="m-w2 ${Board.cls(q)} ${Board.flash(s, q)}"><b>${q ? U.price(q.close, s) : '…'}</b><small>${q ? `${U.pct(q.pct)} · ${Board.vol(q.volume)}` : ''}</small>${q && q.ceil ? `<small class="m-wcf"><span class="pb-ceil">${U.price(q.ceil, s)}</span> <span class="ref">${U.price(q.ref, s)}</span> <span class="pb-floor">${U.price(q.floor, s)}</span></small>` : ''}</div>
             <div class="m-w3">${tp && (tp.fresh || tp.sell) ? `<span class="pill ${tp.fresh ? 'up' : 'down'}" title="Robot T+">T+ ${tp.fresh ? 'M' : 'B'}</span>` : ''}${hz.length ? hz.map((h) => `<span class="pill ${h.cls}" title="${h.label}: ${h.action}">${h.abbr} ${AB[h.action] || ''}<small>${h.score100}</small></span>`).join('') : `<span class="muted small">${DataAPI.demo ? 'khoá' : '…'}</span>`}</div>
             <button class="icon-btn xs" data-m="wdel" data-sym="${s}" aria-label="Bỏ ${s}">${U.icon('x', 13)}</button></div>`;
         }).join('') || '<div class="empty">Danh mục trống — thêm mã ở ô phía trên.</div>'}</div>
-        <div class="note">T+ M / T+ B = Robot T+ vừa cho mua / đang báo bán · M+ = mua mạnh · M = mua · TD = theo dõi · G = giảm tỷ trọng · B = bán; số nhỏ là điểm đồng thuận 0–100. Giá cập nhật theo chu kỳ làm mới; điểm Hội đồng Agent tính lại mỗi phút trong giờ giao dịch và báo khi khuyến nghị đổi.${this.watchAt ? ` Lần cuối: ${hms(this.watchAt)}.` : ''}</div>`;
+        <div class="note">Màu giá kiểu bảng điện: tím = trần, vàng = tham chiếu, xanh lam = sàn; ô giá nháy khi giá đổi. Dòng nhỏ: trần · TC · sàn. T+ M / T+ B = Robot T+ vừa cho mua / đang báo bán · M+ = mua mạnh · M = mua · TD = theo dõi · G = giảm tỷ trọng · B = bán; số nhỏ là điểm đồng thuận 0–100. Giá cập nhật theo chu kỳ làm mới; điểm Hội đồng Agent tính lại mỗi phút trong giờ giao dịch và báo khi khuyến nghị đổi.${this.watchAt ? ` Lần cuối: ${hms(this.watchAt)}.` : ''}</div>`;
       if (focus) U.$('[data-watch-add]', el).focus();
     },
     addWatch(v) {

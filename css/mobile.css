@@ -173,3 +173,5 @@ body.m .m-views { overflow-x: hidden; }
 .m-analysis .toolbar-line { flex-wrap: wrap; gap: 6px; }
 .m-analysis .input.wide { width: 100%; }
 .m-analysis .disclaimer { margin-top: 10px; }
+.m-w2 small.m-wcf { display: block; font-size: 10px; opacity: .9; }
+.m-swipe-hint { text-align: center; font-size: 11px; color: var(--muted); padding: 6px 0 2px; }

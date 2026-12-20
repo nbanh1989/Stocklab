@@ -169,6 +169,7 @@
         <label class="chk"><input type="checkbox" data-al-set="notify" ${al.notify ? 'checked' : ''}> Thông báo hệ thống của trình duyệt ${perm === 'granted' ? '<span class="up small">(đã cho phép)</span>' : perm === 'denied' ? '<span class="down small">(trình duyệt đang chặn)</span>' : perm === 'unsupported' ? '<span class="muted small">(không hỗ trợ ở đây)</span>' : `<button class="btn xs ghost" data-al="perm">Cho phép</button>`}</label>
         <label class="chk"><input type="checkbox" data-al-dev="push" ${dev.push ? 'checked' : ''} ${window.Sync && Sync.on ? '' : 'disabled'}> Thiết bị này gửi thông báo ĐẨY về điện thoại (Telegram/ntfy)</label>
         <div class="note">Nên bật "gửi đẩy" ở <b>một</b> thiết bị (máy tính để mở Stock Lab trong giờ giao dịch) để không nhận trùng. ${window.Sync && Sync.on ? '' : '<b class="ref">Cần mở ứng dụng qua server.py để gửi thông báo đẩy.</b>'}</div>
+        <div class="note"><b>Nhận cảnh báo cả khi đã đóng app (không cần máy tính bật):</b> máy chủ lịch GitHub Actions kiểm tra danh sách mã trong <code>canh-bao.json</code> mỗi 15 phút trong giờ giao dịch và gửi qua ứng dụng <b>ntfy</b>: tín hiệu T+ mua/bán, chạm cắt lỗ/mục tiêu, tăng/giảm mạnh, VN-Index giảm mạnh. Cài đặt 1 lần: xem mục "Cảnh báo khi đóng ứng dụng" trong README.</div>
       </section>
       ${window.Sync && Sync.on ? N.pushForm(c) : ''}`;
   };

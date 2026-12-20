@@ -391,3 +391,15 @@ Menu bên trái (trong `index.html`, khối `<nav class="drawer-panel">`) đã c
 
 - Biểu đồ dùng **TradingView Lightweight Charts™** (giấy phép Apache 2.0) — giữ logo TradingView trên khung giá chính và liên kết ở chân trang theo yêu cầu ghi công của thư viện.
 - Tên "Stock Lab", logo và các công thức robot là của riêng ứng dụng này; ứng dụng không liên kết với bất kỳ công ty chứng khoán hay nền tảng phân tích nào.
+
+
+## Cảnh báo khi đóng ứng dụng (GitHub Actions + ntfy)
+
+Máy chủ lịch miễn phí của GitHub chạy `tools/canh_bao.py` mỗi 15 phút trong giờ giao dịch (thứ 2–6) và gửi tin về điện thoại qua ứng dụng ntfy: Robot T+ vừa cho MUA/BÁN, chạm mức cắt lỗ/mục tiêu, mã tăng/giảm mạnh, VN-Index giảm mạnh. Mỗi cảnh báo gửi 1 lần/ngày.
+
+Cài đặt 1 lần:
+1. Cài ứng dụng **ntfy** trên điện thoại, bấm + và đăng ký một tên kênh khó đoán (ví dụ `stocklab-` + một chuỗi ngẫu nhiên). Ai biết tên kênh đều đọc được tin, nên đừng dùng tên dễ đoán.
+2. Trên GitHub: kho Stocklab → Settings → Secrets and variables → Actions → New repository secret, tên `NTFY_TOPIC`, giá trị là tên kênh ở bước 1.
+3. Sửa danh sách mã và mức giá trong `canh-bao.json` (không ghi số lượng cổ phiếu hay khoản vay, kho đang công khai). Có thể chạy thử ở tab Actions → canh-bao → Run workflow.
+
+Lưu ý: GitHub có thể chạy lịch trễ vài phút và tự tắt lịch nếu kho không có thay đổi trong 60 ngày (vào tab Actions bật lại).

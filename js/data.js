@@ -314,6 +314,14 @@
     const limit = new Date(Date.now() + 400 * 86400000).toISOString().slice(0, 10);
     return (j.data || []).filter((x) => (!x.locale || x.locale === 'VN') && (x.effectiveDate || x.disclosureDate || '') <= limit);
   };
+  // Tin tức theo mã (API công khai VNDirect; lỗi thì trả về rỗng, không ảnh hưởng phần khác)
+  D.news = async (symbol) => {
+    if (U.isIndex(symbol)) return [];
+    const url = `${F()}/news?q=tagCodes:${symbol}~locale:VN&sort=newsDate:desc~newsTime:desc&size=8`;
+    const j = await live(() => getJSON(url, 900), () => ({ data: [] }), false, { data: [] });
+    return (j.data || []).map((x) => ({ title: x.newsTitle || x.title || '', date: String(x.newsDate || x.date || '').slice(0, 10), time: x.newsTime || '', src: x.newsSource || x.source || '',
+      url: /^https:\/\//.test(x.newsUrl || x.url || '') ? (x.newsUrl || x.url) : '' })).filter((x) => x.title);
+  };
   D.indexMembers = async (indexCode) => {
     const url = `${F()}/stocks?q=indexCode:${indexCode}&size=200&fields=code`;
     try {

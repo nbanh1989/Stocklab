@@ -3,3 +3,4 @@ du_lieu/
 __pycache__/
 *.tmp
 .DS_Store
+.canh-bao-state/

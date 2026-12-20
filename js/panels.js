@@ -201,7 +201,17 @@
     ['wave', 'Sóng & mô hình', 'wave'],
     ['context', 'Bối cảnh dòng tiền', 'activity'],
     ['robots', 'Lịch sử robot', 'zap'],
+    ['board', 'Bảng giá danh mục', 'bars'],
+    ['mtf', 'Đa khung & tin tức', 'calendar'],
   ];
+  // Menu 2 cấp trên máy tính (học theo FireAnt): 4 nhóm thay cho 12 tab cùng tầng
+  const GROUPS = [
+    ['market', 'Thị trường', ['picks', 'scan']],
+    ['symbol', 'Mã', ['council', 'fa', 'mtf', 'overview', 'wave', 'context', 'robots']],
+    ['portfolio', 'Danh mục', ['board', 'paper', 'alerts']],
+    ['tools', 'Công cụ', ['review']],
+  ];
+  const groupOf = (tab) => (GROUPS.find((g) => g[2].includes(tab)) || GROUPS[1])[0];
   const P = (v, sym) => U.price(v, sym);
   const dist = (p, L) => U.pct((p / L - 1) * 100, 1);
   const row = (k, v, cls = '') => `<div class="kv"><span>${k}</span><b class="${cls}">${v}</b></div>`;
@@ -214,26 +224,44 @@
       this.pivotKind = 'classic';
       this.waveMult = 3;
       this.scanRows = null; this.scanSort = { k: 'score', dir: -1 };
+      this.grouped = !opt.tabs;
       root.innerHTML = `
         <div class="an-head">
-          <div class="an-title">PHÂN TÍCH MÃ <span class="badge sym"></span></div>
+          ${this.grouped ? `<div class="an-groups">${GROUPS.map(([g, l]) => `<button data-grp="${g}">${l}</button>`).join('')}</div>` : '<div class="an-title">PHÂN TÍCH MÃ <span class="badge sym"></span></div>'}
           <div class="an-tabs">${TB.map(([id, label, ic]) => `<button data-tab="${id}">${U.icon(ic, 13)} ${label}</button>`).join('')}</div>
         </div>
         <div class="an-body"></div>
         <div class="disclaimer">${U.icon('info', 13)} <span><b>Lưu ý:</b> Tín hiệu, mô hình, sóng và khuyến nghị ở đây được máy tính tự động từ dữ liệu giá quá khứ, không phải khuyến nghị mua/bán. Hãy tự kiểm tra trước khi ra quyết định.</span></div>`;
       this.body = U.$('.an-body', root);
       U.$('.an-tabs', root).onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { this.tab = b.dataset.tab; U.store.set(this.key, this.tab); this.render(); } };
+      if (this.grouped) U.$('.an-groups', root).onclick = (e) => { const b = e.target.closest('[data-grp]'); if (b) this.openGroup(b.dataset.grp); };
       // opt.stop: trên điện thoại, không để sự kiện lọt lên bộ xử lý chung của mobile.js (tránh xử lý 2 lần)
       root.addEventListener('click', (e) => { this.onClick(e); if (opt.stop) e.stopPropagation(); });
       root.addEventListener('change', (e) => { this.onChange(e); if (opt.stop) e.stopPropagation(); });
     }
 
     setData(d) { this.d = d; this.render(); }
+    // mở 1 nhóm: về tab dùng gần nhất trong nhóm
+    openGroup(g) {
+      const G = GROUPS.find((x) => x[0] === g); if (!G) return;
+      const last = U.store.get('panelGrpTab', {}) || {};
+      this.tab = G[2].includes(last[g]) ? last[g] : G[2][0]; U.store.set(this.key, this.tab); this.render();
+    }
 
     render() {
       U.$$('.an-tabs button', this.root).forEach((b) => b.classList.toggle('on', b.dataset.tab === this.tab));
+      if (this.grouped) {
+        const g = groupOf(this.tab); const G = GROUPS.find((x) => x[0] === g);
+        U.$$('.an-groups button', this.root).forEach((b) => b.classList.toggle('on', b.dataset.grp === g));
+        U.$$('.an-tabs button', this.root).forEach((b) => b.classList.toggle('hidden', !G[2].includes(b.dataset.tab)));
+        const last = U.store.get('panelGrpTab', {}) || {}; if (last[g] !== this.tab) U.store.set('panelGrpTab', { ...last, [g]: this.tab });
+        U.$$('#topNav [data-grp]').forEach((b) => b.classList.toggle('on', b.dataset.grp === g));
+      }
       const d = this.d;
-      U.$('.badge.sym', this.root).textContent = d ? d.symbol : '';
+      const sb = U.$('.badge.sym', this.root); if (sb) sb.textContent = d ? d.symbol : '';
+      if (this.tab === 'board') { this.renderBoard(); return; }
+      if (this.tab === 'mtf') { this.renderMtf(); return; }
+      clearInterval(this._bt); this._bt = null;
       if (this.tab === 'scan') { this.body.innerHTML = this.scanHtml(); return; }
       if (this.tab === 'council') { this.body.innerHTML = DecisionUI.council(this.app); return; }
       if (this.tab === 'review') { this.body.innerHTML = ReviewUI.html(this.app); return; }
@@ -248,6 +276,26 @@
         else if (this.tab === 'context') this.body.innerHTML = this.contextHtml();
         else if (this.tab === 'robots') this.body.innerHTML = this.robotsHtml();
       } catch (e) { console.error(e); this.body.innerHTML = `<div class="empty">Lỗi khi phân tích: ${U.esc(e.message)}</div>`; }
+    }
+
+    /* ---------- Đa khung thời gian + tin tức, sự kiện ---------- */
+    renderMtf() {
+      const d = this.d; if (!d || !d.daily) { this.body.innerHTML = '<div class="empty">Đang tải…</div>'; return; }
+      const sym = d.symbol; const r = MTF.cache[sym] && MTF.cache[sym].r; const n = MTF.news[sym];
+      this.body.innerHTML = `<div class="an-grid two"><section class="card"><h4>${U.icon('layers', 14)} Đa khung thời gian · ${U.esc(sym)}</h4>${MTF.html(r)}
+        <div class="note">Khung lớn xác nhận xu hướng cho khung nhỏ: mua khi tuần và ngày cùng tăng, dùng 60 phút để chọn điểm vào.</div></section>
+        <section class="card"><h4>${U.icon('calendar', 14)} Tin tức & sự kiện quyền</h4>${MTF.newsHtml(n)}</section></div>`;
+      const again = () => { if (this.tab === 'mtf' && this.d && this.d.symbol === sym) this.renderMtf(); };
+      if (!r) MTF.load(sym, d.daily).then(again); if (!n) MTF.loadNews(sym).then(again);
+    }
+
+    /* ---------- Bảng giá danh mục (kiểu bảng điện, tự cập nhật) ---------- */
+    renderBoard() {
+      const list = this.app.state.watchlist || []; this.bq = this.bq || {};
+      const draw = () => { if (this.tab !== 'board') return; this.body.innerHTML = `<div class="toolbar-line"><span class="muted small">${list.length} mã · cập nhật ${this.bqAt ? U.hhmm(this.bqAt / 1000 + 7 * 3600) : '…'} · nguồn ${U.esc(DataAPI.source || 'VNDirect')}${U.isTradingTime() ? ' · tự làm mới' : ' · ngoài giờ'}</span><span class="grow"></span><span class="muted small">Tím = trần · Vàng = tham chiếu · Xanh lam = sàn</span></div>${Board.html(list, this.bq, { del: true })}<div class="note">Bấm 1 dòng để mở mã. Thêm/bỏ mã ở thanh bên phải → Danh mục theo dõi.</div>`; };
+      const load = async () => { try { Object.assign(this.bq, await DataAPI.quotes(list)); this.bqAt = Date.now(); } catch (e) { /* */ } draw(); };
+      draw(); load();
+      clearInterval(this._bt); this._bt = setInterval(() => { if (this.tab !== 'board') { clearInterval(this._bt); return; } if (!document.hidden && U.isTradingTime()) load(); }, Math.max(10, CFG.refreshSeconds || 20) * 1000);
     }
 
     /* ---------- Tổng quan kỹ thuật ---------- */
@@ -631,6 +679,7 @@
       if (this.tab === 'alerts' && Notify.onClick(this.app, e)) return;
       const sortTh = e.target.closest('[data-sort]');
       if (sortTh) { const k = sortTh.dataset.sort; this.scanSort = { k, dir: this.scanSort.k === k ? -this.scanSort.dir : -1 }; this.render(); return; }
+      const wd = e.target.closest('[data-act="watch-del"]'); if (wd && this.tab === 'board') { e.stopPropagation(); const st = this.app.state; st.watchlist = st.watchlist.filter((x) => x !== wd.dataset.sym); this.app.saveState(); this.render(); if (this.app.renderTape) this.app.renderTape(); return; }
       const tr = e.target.closest('[data-open]'); if (tr) { this.app.openSymbol(tr.dataset.open); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       const pv = e.target.closest('[data-pivot]'); if (pv) { this.pivotKind = pv.dataset.pivot; this.render(); return; }
       const b = e.target.closest('[data-act]'); if (!b) return;

@@ -1,0 +1,10 @@
+{
+  "_huong_dan": "Danh sách mã gửi cảnh báo về điện thoại khi Stock Lab đang đóng (chạy bằng GitHub Actions). Sửa trực tiếp trên GitHub. Mức giá tuỳ chọn: cat_lo (cảnh báo khi giá <=), muc_tieu (khi giá >=). Không ghi số lượng cổ phiếu hay khoản vay vào đây vì kho mã nguồn đang công khai.",
+  "watchlist": ["FPT", "HPG", "SSI", "VNM", "MWG", "VCB", "TCB", "HCM", "GEX", "PDR"],
+  "muc_gia": {
+    "FPT": { "cat_lo": null, "muc_tieu": null }
+  },
+  "giam_manh_pct": -4,
+  "tang_manh_pct": 5,
+  "vnindex_giam_pct": -2
+}

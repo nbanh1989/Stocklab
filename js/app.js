@@ -164,12 +164,14 @@
       });
       // băng giá
       U.$('#tape').addEventListener('click', (e) => { const t = e.target.closest('[data-sym]'); if (t) this.openSymbol(t.dataset.sym); });
+      // menu cấp trên 4 nhóm: Thị trường · Mã · Danh mục · Công cụ
+      const tn = U.$('#topNav'); if (tn) tn.onclick = (e) => { const b = e.target.closest('[data-grp]'); if (!b) return; this.panels.openGroup(b.dataset.grp); U.$('#analysis').scrollIntoView({ behavior: 'smooth' }); };
     },
 
     toggleDrawer(open) { U.$('#drawer').classList.toggle('hidden', !open); },
     go(where) {
       if (where === 'tech') window.scrollTo({ top: 0, behavior: 'smooth' });
-      else if (['scan', 'overview', 'wave', 'context', 'robots', 'council', 'review', 'picks', 'paper', 'alerts'].includes(where)) {
+      else if (['scan', 'overview', 'wave', 'context', 'robots', 'council', 'review', 'picks', 'paper', 'alerts', 'board'].includes(where)) {
         this.panels.tab = where; U.store.set('panelTabV2', where); this.panels.render(); U.$('#analysis').scrollIntoView({ behavior: 'smooth' });
       } else if (['decision', 'info', 'levels', 'events', 'watch', 'notes'].includes(where)) { this.sidebar.tab = where; this.sidebar.open = true; this.sidebar.render(); }
       else if (where === 'risk') DecisionUI.settings(this);

@@ -1,0 +1,31 @@
+# Cảnh báo Stock Lab về điện thoại khi ứng dụng đang đóng (miễn phí, không cần máy tính bật).
+# Cần 1 bước: tạo secret NTFY_TOPIC trong Settings → Secrets and variables → Actions (xem README).
+name: canh-bao
+on:
+  schedule:
+    # 9:15–14:45 giờ VN, thứ 2–6, mỗi 15 phút (GitHub có thể chạy trễ vài phút)
+    - cron: '15,30,45 2-7 * * 1-5'
+    - cron: '0 3-7 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: canh-bao
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: .canh-bao-state
+          key: canh-bao-${{ github.run_id }}
+          restore-keys: canh-bao-
+      - run: python3 tools/canh_bao.py
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .canh-bao-state
+          key: canh-bao-${{ github.run_id }}
