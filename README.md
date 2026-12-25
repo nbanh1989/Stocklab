@@ -249,6 +249,8 @@ Stock Lab/
 │   ├── notify.js         Cảnh báo thời gian thực, nhắc giờ phiên, thông báo đẩy
 │   ├── chart.js          Quản lý biểu đồ, đồng bộ các khung, chú giải
 │   ├── drawings.js       Công cụ vẽ
+│   ├── board.js          Bảng giá danh mục kiểu bảng điện (máy tính + điện thoại)
+│   ├── mtf.js            Đa khung thời gian (tuần · ngày · 60 phút) + tin tức & sự kiện theo mã
 │   ├── panels.js         Phần "Phân tích mã" + hàm phân tích (Analysis)
 │   ├── sidebar.js        Thanh bên phải
 │   ├── decision.js       Giao diện quyết định: dải tóm tắt, bảng quyết định, cảnh báo
@@ -266,7 +268,7 @@ Stock Lab/
 └── README.md
 ```
 
-Thứ tự nạp file là quan trọng — `index.html`: `config → utils → sync → data → market → indicators → signals → agents → setups → fundamentals → optimizer → journal → screener → paper → notify → registry → drawings → chart → panels → sidebar → decision → review → paperui → app`; `mobile.html` giống vậy nhưng không có `panels`, `sidebar`, `app` mà kết thúc bằng `mobile`.
+Thứ tự nạp file là quan trọng — `index.html`: `config → utils → sync → data → market → indicators → signals → agents → setups → fundamentals → optimizer → journal → screener → paper → notify → registry → drawings → chart → board → mtf → panels → sidebar → decision → review → paperui → app`; `mobile.html`: `config → utils → sync → data → market → indicators → signals → agents → setups → fundamentals → optimizer → journal → screener → paper → notify → registry → drawings → chart → decision → board → mtf → panels → review → paperui → mobile` (không có `sidebar`, `app`).
 
 ## 4. Tuỳ biến thường gặp
 
